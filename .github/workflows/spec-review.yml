@@ -34,5 +34,12 @@ jobs:
             2. Missing edge cases — states, timings, roles or data not covered.
             3. Contradictions — with _core.md or other specs.
             4. Untestable acceptance criteria — and a testable rewrite for each.
-            5. Verdict — "ready for implementation" or "needs changes".
+            5. Verdict. Split findings into:
+               - BLOCKING: a developer would have to guess user-visible behaviour,
+                 two statements contradict, or a rule cannot be tested.
+               - NON-BLOCKING: wording, test fixture details, naming, or
+                 implementation details a developer can reasonably decide.
+               Verdict = "ready for implementation" if there are no BLOCKING findings,
+               otherwise "needs changes". List NON-BLOCKING items separately as
+               suggestions; they never block.
             Do not edit any files.
