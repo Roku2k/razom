@@ -1,0 +1,10 @@
+# Agent eval log
+
+One row per agent task. Purpose: measure the agents instead of trusting them,
+and find out whether problems come from the agent or from the spec.
+
+| Date | Task | Agent | Spec review issues | Passed first try? | Agent mistakes | Spec / process mistakes | Change made |
+|------|------|-------|--------------------|-------------------|----------------|-------------------------|-------------|
+| 2026-11-26 | #4 README "About Razom" | Developer | — (no spec) | No — blocked | None: stopped as CLAUDE.md requires when no spec | Rules had no exception for docs-only work | Added docs/chore exception to CLAUDE.md (#7) |
+| 2026-11-27 | #7 CLAUDE.md docs/chore exception | Developer | — (no spec, confirmed) | Yes | None | Agent pushes a branch but doesn't open the PR (tool behaviour) | Process: open PR via the "Create PR" link |
+| 2026-11-28 | #8 Test setup (CI) | Pipeline | — | No — Tests check failed | — | Type check depended on local `.next` folder, missing in CI | Added `npm run typecheck` (next typegen + tsc) (#9); made `test` a required check |
