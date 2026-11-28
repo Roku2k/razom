@@ -1,6 +1,6 @@
 # 03 — Check-in with group code (domain logic)
 
-**Status:** ready for review (v3 — after spec review #2)
+**Status:** ready for review (v4 — after spec review #3)
 **Depends on:** _core.md
 **Decision note:** /decisions/001-check-in-group-code.md
 **Scope of this spec:** the check-in rules as a pure TypeScript module with unit tests.
@@ -19,150 +19,189 @@ no-show rules and the "held breakfast" metric rely on real attendance.
   doesn't come, so that the rest of us can still check in.
 
 ## 3. Module interface
-- The module is a set of **pure functions**. Each takes the current check-in state,
-  the input, and `now`, and returns a **new state plus a result**. It never mutates
-  its input, never reads the clock, and never stores anything.
-- **Random source contract:** an injected function `random(): number` that returns a
-  number in [0, 1), like `Math.random`. Tests pass a fixed sequence.
-  - Tie-break: sort the tied users by `userId` ascending, pick index
-    `floor(random() × count)`.
-  - Code: `floor(random() × 10000)`, padded with leading zeros to 4 digits.
-- **Times are relative to `startsAt`** (the breakfast's start, Europe/Kyiv). Examples
-  below use an 11:00 start:
-  - window opens at `startsAt − 10 min` (10:50:00), closes at `startsAt + 30 min`
-    (11:30:00), both inclusive;
-  - handover is possible from `startsAt + 15 min` (11:15:00), inclusive.
-- Every action returns either `{ ok: true, state, ... }` or
-  `{ ok: false, state, reason }`. On failure, `state` is unchanged except for the
-  failed-attempt count where AC-03-12 says so.
-- Failure reasons (exact codes):
+
+### 3.1 Principles
+- Pure functions: each takes the current state, its input and `now`, and returns a
+  **new state plus a result**. No mutation, no clock reads, no storage.
+- Every function returns `{ ok: true, state, ... }` or `{ ok: false, state, reason }`.
+  On failure the returned state equals the input state, except `failedAttempts`
+  where AC-03-15 says so.
+
+### 3.2 Functions
+
+```ts
+type Member = { userId: string; status: 'confirmed' | 'left' | 'arrived';
+                attendedCount: number; failedAttempts: number };
+
+type CheckInState = {
+  breakfastId: string;
+  startsAt: Date;                 // Europe/Kyiv
+  members: Member[];
+  holderUserId: string;
+  code: string;                   // 4 digits
+  createdAt: Date;                // when the current code was generated
+  revokedCodes: { code: string; revokedAt: Date }[];
+  handoverDone: boolean;
+};
+
+createCheckIn(breakfast: { id; startsAt; status; members: { userId; status; attendedCount }[] },
+              now: Date, random: () => number)
+requestCode(state, userId, now)
+checkInWithCode(state, userId, input: string, now)
+tapImHere(state, userId, now, random)
+leave(state, userId, now, random)
+closeWindow(state, now)   // → per-member "arrived" | "not arrived", breakfast "held" | "not held"
+```
+Exact type spellings are up to the developer; names, inputs and outputs are fixed.
+
+### 3.3 Random source
+- `random(): number` returns a number in [0, 1), like `Math.random`. Tests pass a
+  fixed sequence.
+- Tie-break: sort tied users by `userId` ascending, take index `floor(random() × count)`.
+- Code: `floor(random() × 10000)`, padded with leading zeros to 4 digits.
+- **Draw order:** `random()` is called only when needed, in this order:
+  - `createCheckIn`: first the tie-break draw (only if there is a tie), then the code draw.
+  - `leave` re-choosing a holder: the tie-break draw only (only if there is a tie).
+  - `tapImHere` causing a handover: one draw for the new code.
+
+### 3.4 Times (relative to `startsAt`, Europe/Kyiv; examples use 11:00)
+- Window: from `startsAt − 10 min` (10:50:00) to `startsAt + 30 min` (11:30:00),
+  both inclusive.
+- Handover possible: from `startsAt + 15 min` (11:15:00) to `startsAt + 30 min`
+  (11:30:00), both inclusive.
+
+### 3.5 Failure reasons and validation order
 
 | reason | When |
 |--------|------|
-| `WINDOW_CLOSED` | Action outside the breakfast window |
-| `NOT_CONFIRMED` | User is not a confirmed member of this breakfast |
+| `BREAKFAST_CANCELLED` | `createCheckIn` on a breakfast whose status is `cancelled` |
+| `NOT_ENOUGH_CONFIRMED` | `createCheckIn` with fewer than 3 confirmed members |
+| `WINDOW_CLOSED` | Action outside the window |
+| `NOT_CONFIRMED` | User is not a confirmed member (unknown or `left`) |
+| `ALREADY_ARRIVED` | User has already arrived |
+| `LOCKED` | User has 5 failed attempts since the current code |
 | `INVALID_FORMAT` | Input is not exactly 4 digits |
 | `WRONG_CODE` | 4 digits, but not the current code |
-| `LOCKED` | User has 5 failed attempts since the current code was issued |
-| `ALREADY_ARRIVED` | User has already checked in |
-| `NOT_HOLDER` | Non-holder requests the code |
-| `CODE_REQUIRED` | Non-holder taps "I'm here" when no handover is possible |
+| `NOT_HOLDER` | A non-holder requests the code |
+| `CODE_REQUIRED` | A non-holder taps "I'm here" when no handover is possible |
+| `CANNOT_LEAVE_AFTER_ARRIVAL` | An arrived user tries to leave |
 
-- **Validation order.** When several reasons apply, the first one in this order wins:
-  - Check-in with a code: `WINDOW_CLOSED` → `NOT_CONFIRMED` → `ALREADY_ARRIVED` →
-    `LOCKED` → `INVALID_FORMAT` → `WRONG_CODE`.
-  - "I'm here" tap: `WINDOW_CLOSED` → `NOT_CONFIRMED` → `ALREADY_ARRIVED` →
-    `CODE_REQUIRED` (if the user is not the holder and no handover is possible).
-  - Request the code: `WINDOW_CLOSED` → `NOT_HOLDER`.
+First matching reason wins:
+- `createCheckIn`: `BREAKFAST_CANCELLED` → `NOT_ENOUGH_CONFIRMED`.
+- `checkInWithCode`: `WINDOW_CLOSED` → `NOT_CONFIRMED` → `ALREADY_ARRIVED` → `LOCKED`
+  → `INVALID_FORMAT` → `WRONG_CODE`.
+- `tapImHere`: `WINDOW_CLOSED` → `NOT_CONFIRMED` → `ALREADY_ARRIVED` → `CODE_REQUIRED`.
+- `requestCode`: `WINDOW_CLOSED` → `NOT_HOLDER`.
+- `leave`: `NOT_CONFIRMED` → `CANNOT_LEAVE_AFTER_ARRIVAL`.
 
-## 4. Acceptance criteria
+## 4. Acceptance criteria (one rule each)
 
-**Breakfast window**
-- AC-03-1: Given a breakfast starting at 11:00, when the time is between 10:50:00 and
-  11:30:00 inclusive, then the window is open; outside that range it is closed.
+**Setup**
+- AC-03-1: Given a breakfast with status `cancelled`, when `createCheckIn` runs, then it
+  fails with `BREAKFAST_CANCELLED`.
+- AC-03-2: Given fewer than 3 confirmed members, when `createCheckIn` runs, then it
+  fails with `NOT_ENOUGH_CONFIRMED`.
+- AC-03-3: Given 3+ confirmed members, when `createCheckIn` runs at the 12 h check, then
+  a holder is chosen from confirmed members only.
+- AC-03-4: The holder is the confirmed member with the highest `attendedCount`.
+- AC-03-5: Given a tie for the highest `attendedCount`, then the holder is picked by the
+  tie-break rule (3.3).
+- AC-03-6: When `createCheckIn` succeeds, then a 4-digit code (leading zeros allowed) is
+  generated with the code rule (3.3).
 
-**Code**
-- AC-03-2: Given a breakfast, when its code is generated, then it is exactly 4 digits
-  (0000–9999, leading zeros allowed).
-- AC-03-3: Given the window is closed, when anyone requests the code, then it fails
+**Window**
+- AC-03-7: Given `now` is 10:50:00 or 11:30:00, then the window is open.
+- AC-03-8: Given `now` is 10:49:59 or 11:30:01, then the window is closed.
+
+**Seeing the code**
+- AC-03-9: Given the window is open, when the holder calls `requestCode`, then the
+  current code is returned.
+- AC-03-10: Given the window is open, when a non-holder calls `requestCode`, then it
+  fails with `NOT_HOLDER`.
+- AC-03-11: Given the window is closed, when anyone calls `requestCode`, then it fails
   with `WINDOW_CLOSED`.
-- AC-03-4: Given the window is open, when the code holder requests the code, then the
-  current code is returned; when any other user requests it, it fails with `NOT_HOLDER`.
-- AC-03-5: The current code is valid for the whole window (10:50–11:30), until a
-  handover replaces it.
-- AC-03-5a: **Code lifecycle.** The code is generated once, when the holder is first
-  chosen at the 12 h check. It is regenerated only on a handover. Re-choosing the
-  holder before the window (AC-03-9) keeps the same code, because nobody has seen it.
-
-**Choosing the code holder**
-- AC-03-6: Given the 12 h check has passed and the breakfast was not cancelled, when
-  the holder is chosen, then it is chosen from the confirmed users only.
-- AC-03-7: The holder is the confirmed user with the most breakfasts attended
-  (attendedCount). Anyone who attended at least once ranks above everyone who never
-  attended.
-- AC-03-8: Given two or more users tie for the top rank, then one of them is picked at
-  random (injected random source).
-- AC-03-9: Given the holder leaves the breakfast before 10:50, when the holder is
-  re-chosen, then the next user by the same ranking becomes holder, from the users
-  still confirmed.
 
 **Checking in**
-- AC-03-10: Given the window is open, when the code holder taps "I'm here", then the
-  holder becomes arrived (no code needed).
-- AC-03-11: Given the window is open and the user is confirmed, when they enter the
-  correct current code, then they become arrived.
-- AC-03-12: Given a 4-digit code that is not the current code, when a user enters it,
-  then it fails with `WRONG_CODE` and that user's failed-attempt count goes up by 1.
-  Input that is not exactly 4 digits fails with `INVALID_FORMAT` and is not counted.
-- AC-03-13: Given a user has 5 failed attempts since the current code was issued,
-  when they try again, then it fails with `LOCKED`.
-- AC-03-14: Given the window is closed, when anyone tries to check in, then it fails
-  with `WINDOW_CLOSED`.
-- AC-03-15: Given a user who is not confirmed for this breakfast, when they try to
-  check in, then it fails with `NOT_CONFIRMED`.
-- AC-03-16: Given a user has already arrived, when they check in again, then it fails
-  with `ALREADY_ARRIVED` and nothing changes.
+- AC-03-12: Given the window is open, when the holder calls `tapImHere`, then the holder
+  becomes `arrived`.
+- AC-03-13: Given the window is open, when a confirmed member enters the current code,
+  then they become `arrived`.
+- AC-03-14: The current code is accepted at any time in the window until a handover
+  replaces it.
+- AC-03-15: Given a 4-digit input that is not the current code, then it fails with
+  `WRONG_CODE` and that member's `failedAttempts` goes up by 1.
+- AC-03-16: Given input that is not exactly 4 digits, then it fails with
+  `INVALID_FORMAT` and `failedAttempts` does not change.
+- AC-03-17: Given a member with 5 `failedAttempts`, when they enter any input, then it
+  fails with `LOCKED`.
+- AC-03-18: Given a member who is `left` or not in the breakfast, when they check in,
+  then it fails with `NOT_CONFIRMED`.
+- AC-03-19: Given an `arrived` member, when they check in again, then it fails with
+  `ALREADY_ARRIVED`.
+- AC-03-20: Given the window is closed, when anyone checks in, then it fails with
+  `WINDOW_CLOSED`.
+
+**Leaving**
+- AC-03-21: Given a confirmed member calls `leave`, then their status becomes `left`.
+  (Under _core.md, leaving after confirming counts as a no-show; consequences: spec 04.)
+- AC-03-22: Given an `arrived` member calls `leave`, then it fails with
+  `CANNOT_LEAVE_AFTER_ARRIVAL`.
+- AC-03-23: Given the holder leaves before the window opens, then a new holder is chosen
+  from the remaining confirmed members by AC-03-4 and AC-03-5, and the code stays the same.
+- AC-03-24: Given the holder leaves during the window without having arrived, then a
+  handover becomes possible immediately, even before 11:15:00.
 
 **Handover**
-- AC-03-17: Given the holder has not checked in, when another confirmed user taps
-  "I'm here" at or after 11:15:00 and before the window closes, then that user becomes
-  the new holder and arrived, a new code is generated, and the old code stops working.
-- AC-03-18: Given a tap "I'm here" by a non-holder before 11:15:00, then it fails with
-  `CODE_REQUIRED` and no handover happens.
-- AC-03-19: Given the holder has already checked in, then handover never happens;
-  a non-holder's "I'm here" fails with `CODE_REQUIRED`.
-- AC-03-20: Only the first qualifying tap triggers a handover; after that, other
-  users' "I'm here" fails with `CODE_REQUIRED` and they need the new code.
-- AC-03-20a: Given the holder leaves the breakfast during the window without having
-  checked in, then a handover becomes possible immediately (no need to wait until
-  11:15). A holder who already arrived and then leaves stays "arrived".
-- AC-03-21: Given a handover happens, then every user's failed-attempt count resets to
-  0 and locked users are unlocked.
-- AC-03-22: Given the original holder arrives after a handover, then they are a normal
-  participant and check in with the new code.
+- AC-03-25: Given the holder has not arrived and `now` is between 11:15:00 and 11:30:00,
+  when a confirmed non-holder calls `tapImHere`, then they become holder and `arrived`.
+- AC-03-26: When a handover happens, then a new code is generated (3.3) and the old one
+  is added to `revokedCodes`.
+- AC-03-27: Given a revoked code, when someone enters it, then it fails with `WRONG_CODE`.
+- AC-03-28: When a handover happens, then every member's `failedAttempts` resets to 0.
+- AC-03-29: Given `now` is before 11:15:00 and the holder has not left, when a non-holder
+  calls `tapImHere`, then it fails with `CODE_REQUIRED`.
+- AC-03-30: Given the holder has arrived, when a non-holder calls `tapImHere`, then it
+  fails with `CODE_REQUIRED`.
+- AC-03-31: Given a handover already happened, when another non-holder calls
+  `tapImHere`, then it fails with `CODE_REQUIRED`.
+- AC-03-32: Given the original holder returns after a handover, then they check in with
+  the new code like any member.
 
-**Result at window close**
-- AC-03-23: Given the window has closed, when the result is calculated, then every
-  confirmed user is either "arrived" or "not arrived".
-- AC-03-24: The breakfast is "held" if 3 or more users arrived, otherwise "not held".
-  Group composition (the men-only rule) is not checked at this point.
+**Result**
+- AC-03-33: When `closeWindow` runs after 11:30:00, then each confirmed or arrived member
+  is reported as "arrived" or "not arrived"; `left` members are not included.
+- AC-03-34: Given 3 or more members arrived, then the breakfast is "held".
+- AC-03-35: Given fewer than 3 members arrived, then the breakfast is "not held".
+- AC-03-36: Group composition (men-only rule) is not checked by `closeWindow`.
 
 ## 5. Edge cases
-- EC-03-1: Only one confirmed user → cannot happen; the 12 h check cancels breakfasts
-  with fewer than 3 confirmed. The module still returns "not held" if given one.
-- EC-03-2: Everyone is a first-timer → holder is random among all confirmed users.
-- EC-03-3: Holder never comes and nobody taps "I'm here" at or after 11:15 → no
-  handover; at window close everyone without a check-in is "not arrived".
-- EC-03-4: Code with spaces or missing leading zeros ("42" for "0042") →
-  `INVALID_FORMAT`, not counted as a failed attempt.
-- EC-03-5: Actions exactly at 10:50:00 and 11:30:00 → window open (inclusive).
-  11:30:01 → closed.
-- EC-03-6: A user who left after confirming tries to check in → `NOT_CONFIRMED`.
-- EC-03-7: All times are evaluated in Europe/Kyiv, including on DST change weekends.
-- EC-03-8: Early arrivals while the holder is late must wait until 11:15 for a
-  handover. Accepted for MVP; measured through the guardrail metric.
+- EC-03-1: Everyone is a first-timer → holder by tie-break among all confirmed members.
+- EC-03-2: Holder never comes and nobody taps "I'm here" between 11:15 and 11:30 → no
+  handover; everyone without a check-in is "not arrived".
+- EC-03-3: Code with spaces or missing leading zeros ("42" for "0042") → `INVALID_FORMAT`.
+- EC-03-4: Times are evaluated in Europe/Kyiv, including on DST change weekends.
+- EC-03-5: Early arrivals while the holder is late wait until 11:15 for a handover.
+  Accepted for MVP; measured through the guardrail metric.
 
-## 6. States (per confirmed user, during one breakfast)
+## 6. Accepted risks (MVP)
+- The holder confirms their own arrival without proof ("I'm here").
+- The person who takes over at handover also confirms their own arrival without proof.
+- A member can share the code with someone who is not at the table.
+These are accepted because everyone else at the table needs the code, so a group can't
+be "held" on self-reports alone unless 3 people collude. To be revisited with real data
+(GPS is a later option — see decision 001).
 
-| State in this spec | Same as in _core.md | Entered when | Leaves when |
-|--------------------|---------------------|--------------|-------------|
-| confirmed | confirmed | Confirmed before the 12 h deadline | Checks in → arrived; window closes → not arrived |
-| arrived | arrived | Correct code, holder "I'm here", or handover | Final |
+## 7. States (per member, during one breakfast)
+
+| State in this spec | _core.md Membership status | Entered when | Leaves when |
+|--------------------|---------------------------|--------------|-------------|
+| confirmed | confirmed | Confirmed before the 12 h deadline | arrived, left, or not arrived at close |
+| arrived | arrived | Correct code, holder "I'm here", or handover | Final; cannot leave |
+| left | left | `leave` before arriving | Final; counts as no-show (spec 04) |
 | not arrived | no-show | Window closed without check-in | Final (consequences: spec 04) |
-| — | left | Left before the window | Not part of check-in; any action fails with `NOT_CONFIRMED` |
 
-`locked` is not a membership state. It is a flag on a confirmed user (5 failed
-attempts since the current code), cleared by a handover.
-
-## 7. Data
-| Field | Type | Rules |
-|-------|------|-------|
-| code | string | exactly 4 digits, regenerated on handover |
-| createdAt | Date | when the current code was generated (CheckInCode in _core.md) |
-| holderUserId | string | one per breakfast at a time (CheckInCode in _core.md) |
-| revokedAt | Date or null | set on the old code when a handover replaces it |
-| failedAttempts | number | on Membership (_core.md); since the current code; max 5; reset on handover |
-| now | Date | passed in as a parameter — the module never reads the clock itself |
+`locked` is not a status: it is 5 `failedAttempts` on a confirmed member, cleared by a
+handover.
 
 ## 8. Out of scope
 - No-show consequences (warnings, pauses) — spec 04.
@@ -177,9 +216,11 @@ attempts since the current code), cleared by a handover.
 
 ## 10. Decisions log for this spec
 - Best attendance record = most breakfasts attended, not attendance rate.
-- Holder chosen at the 12 h check; re-chosen by ranking if they leave before 10:50.
-- Handover from 11:15:00 (inclusive).
-- 5-attempt lock; malformed input not counted; handover resets attempts and locks.
-- A breakfast with 3+ arrived is held, regardless of group composition.
-- Holder leaving during the window (before arrival) makes handover possible at once.
+- Holder chosen at the 12 h check; re-chosen by ranking if they leave before the window.
+- Handover from 11:15:00 to 11:30:00 inclusive; immediately if the holder leaves
+  during the window.
+- 5-attempt lock; malformed input not counted; handover resets attempts.
+- 3+ arrived = held, regardless of group composition.
 - Code generated at holder choice; regenerated only on handover.
+- Arrived members cannot leave; leaving after confirming = no-show (as in _core.md).
+- Self-report by holder and handover taker accepted as MVP risk.

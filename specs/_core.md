@@ -55,7 +55,7 @@ so they can meet new people offline.
   - 24 h before start: cancel if fewer than 3 joined.
   - 12 h before start: cancel if fewer than 3 confirmed, or if the confirmed group is men-only.
 - **Not confirming** by the 12 h deadline is not a no-show; the user just loses the spot.
-- **Leaving after confirming** counts as a no-show.
+- **Leaving after confirming** counts as a no-show. An arrived member cannot leave.
 - **Payment:** everyone pays for their own order at the venue.
 - **Privacy:** member names are not shown when leaving a group; only when reporting.
 - **Languages:** Ukrainian and English.
