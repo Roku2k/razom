@@ -66,8 +66,8 @@ so they can meet new people offline.
 |--------|-----------|
 | User | id, phone, age, gender, interests, photo, language, pausedUntil, removed |
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
-| Breakfast | id, venueId, startsAt, status (planned / cancelled / held / finished) |
-| Membership | breakfastId, userId, status (joined / confirmed / left / arrived / no-show), confirmedAt, arrivedAt |
+| Breakfast | id, venueId, startsAt (Europe/Kyiv), status (planned / cancelled / held / not held) |
+| Membership | breakfastId, userId, status (joined / confirmed / left / arrived / no-show), confirmedAt, arrivedAt, failedAttempts |
 | CheckInCode | breakfastId, code, holderUserId, createdAt, revokedAt |
 | Venue | id, name, address |
 | Report | id, breakfastId, reporterId, reportedId, reason, createdAt |

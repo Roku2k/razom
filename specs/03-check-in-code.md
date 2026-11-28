@@ -1,6 +1,6 @@
 # 03 — Check-in with group code (domain logic)
 
-**Status:** ready for review (v2 — after spec review #1)
+**Status:** ready for review (v3 — after spec review #2)
 **Depends on:** _core.md
 **Decision note:** /decisions/001-check-in-group-code.md
 **Scope of this spec:** the check-in rules as a pure TypeScript module with unit tests.
@@ -22,8 +22,16 @@ no-show rules and the "held breakfast" metric rely on real attendance.
 - The module is a set of **pure functions**. Each takes the current check-in state,
   the input, and `now`, and returns a **new state plus a result**. It never mutates
   its input, never reads the clock, and never stores anything.
-- Randomness (tie-breaks, code generation) comes from an injected random source,
-  so tests are deterministic.
+- **Random source contract:** an injected function `random(): number` that returns a
+  number in [0, 1), like `Math.random`. Tests pass a fixed sequence.
+  - Tie-break: sort the tied users by `userId` ascending, pick index
+    `floor(random() × count)`.
+  - Code: `floor(random() × 10000)`, padded with leading zeros to 4 digits.
+- **Times are relative to `startsAt`** (the breakfast's start, Europe/Kyiv). Examples
+  below use an 11:00 start:
+  - window opens at `startsAt − 10 min` (10:50:00), closes at `startsAt + 30 min`
+    (11:30:00), both inclusive;
+  - handover is possible from `startsAt + 15 min` (11:15:00), inclusive.
 - Every action returns either `{ ok: true, state, ... }` or
   `{ ok: false, state, reason }`. On failure, `state` is unchanged except for the
   failed-attempt count where AC-03-12 says so.
@@ -38,6 +46,14 @@ no-show rules and the "held breakfast" metric rely on real attendance.
 | `LOCKED` | User has 5 failed attempts since the current code was issued |
 | `ALREADY_ARRIVED` | User has already checked in |
 | `NOT_HOLDER` | Non-holder requests the code |
+| `CODE_REQUIRED` | Non-holder taps "I'm here" when no handover is possible |
+
+- **Validation order.** When several reasons apply, the first one in this order wins:
+  - Check-in with a code: `WINDOW_CLOSED` → `NOT_CONFIRMED` → `ALREADY_ARRIVED` →
+    `LOCKED` → `INVALID_FORMAT` → `WRONG_CODE`.
+  - "I'm here" tap: `WINDOW_CLOSED` → `NOT_CONFIRMED` → `ALREADY_ARRIVED` →
+    `CODE_REQUIRED` (if the user is not the holder and no handover is possible).
+  - Request the code: `WINDOW_CLOSED` → `NOT_HOLDER`.
 
 ## 4. Acceptance criteria
 
@@ -54,6 +70,9 @@ no-show rules and the "held breakfast" metric rely on real attendance.
   current code is returned; when any other user requests it, it fails with `NOT_HOLDER`.
 - AC-03-5: The current code is valid for the whole window (10:50–11:30), until a
   handover replaces it.
+- AC-03-5a: **Code lifecycle.** The code is generated once, when the holder is first
+  chosen at the 12 h check. It is regenerated only on a handover. Re-choosing the
+  holder before the window (AC-03-9) keeps the same code, because nobody has seen it.
 
 **Choosing the code holder**
 - AC-03-6: Given the 12 h check has passed and the breakfast was not cancelled, when
@@ -88,11 +107,15 @@ no-show rules and the "held breakfast" metric rely on real attendance.
 - AC-03-17: Given the holder has not checked in, when another confirmed user taps
   "I'm here" at or after 11:15:00 and before the window closes, then that user becomes
   the new holder and arrived, a new code is generated, and the old code stops working.
-- AC-03-18: Given a tap "I'm here" by a non-holder before 11:15:00, then no handover
-  happens; the user must enter the code.
-- AC-03-19: Given the holder has already checked in, then handover never happens.
-- AC-03-20: Only the first qualifying tap after 11:15:00 triggers a handover; after
-  that, other users need the new code.
+- AC-03-18: Given a tap "I'm here" by a non-holder before 11:15:00, then it fails with
+  `CODE_REQUIRED` and no handover happens.
+- AC-03-19: Given the holder has already checked in, then handover never happens;
+  a non-holder's "I'm here" fails with `CODE_REQUIRED`.
+- AC-03-20: Only the first qualifying tap triggers a handover; after that, other
+  users' "I'm here" fails with `CODE_REQUIRED` and they need the new code.
+- AC-03-20a: Given the holder leaves the breakfast during the window without having
+  checked in, then a handover becomes possible immediately (no need to wait until
+  11:15). A holder who already arrived and then leaves stays "arrived".
 - AC-03-21: Given a handover happens, then every user's failed-attempt count resets to
   0 and locked users are unlocked.
 - AC-03-22: Given the original holder arrives after a handover, then they are a normal
@@ -126,6 +149,7 @@ no-show rules and the "held breakfast" metric rely on real attendance.
 | confirmed | confirmed | Confirmed before the 12 h deadline | Checks in → arrived; window closes → not arrived |
 | arrived | arrived | Correct code, holder "I'm here", or handover | Final |
 | not arrived | no-show | Window closed without check-in | Final (consequences: spec 04) |
+| — | left | Left before the window | Not part of check-in; any action fails with `NOT_CONFIRMED` |
 
 `locked` is not a membership state. It is a flag on a confirmed user (5 failed
 attempts since the current code), cleared by a handover.
@@ -134,9 +158,10 @@ attempts since the current code), cleared by a handover.
 | Field | Type | Rules |
 |-------|------|-------|
 | code | string | exactly 4 digits, regenerated on handover |
-| codeIssuedAt | Date | when the current code was generated |
-| holderUserId | string | one per breakfast at a time |
-| failedAttempts | number per user | since the current code; max 5; reset on handover |
+| createdAt | Date | when the current code was generated (CheckInCode in _core.md) |
+| holderUserId | string | one per breakfast at a time (CheckInCode in _core.md) |
+| revokedAt | Date or null | set on the old code when a handover replaces it |
+| failedAttempts | number | on Membership (_core.md); since the current code; max 5; reset on handover |
 | now | Date | passed in as a parameter — the module never reads the clock itself |
 
 ## 8. Out of scope
@@ -156,3 +181,5 @@ attempts since the current code), cleared by a handover.
 - Handover from 11:15:00 (inclusive).
 - 5-attempt lock; malformed input not counted; handover resets attempts and locks.
 - A breakfast with 3+ arrived is held, regardless of group composition.
+- Holder leaving during the window (before arrival) makes handover possible at once.
+- Code generated at holder choice; regenerated only on handover.
