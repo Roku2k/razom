@@ -1,7 +1,7 @@
 # 001 — Check-in with a group code
 
 **Date:** 2026-11
-**Status:** decided
+**Status:** draft (options and reasoning to be completed by Valerii)
 **Spec:** /specs/03-check-in-code.md
 
 ## Problem

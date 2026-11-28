@@ -23,11 +23,11 @@ so they can meet new people offline.
 | **Confirmed** | State of a user who confirmed. Only confirmed users can check in. |
 | **Breakfast window** | From 10 min before start to 30 min after start. |
 | **Check-in** | A confirmed user proves arrival at the venue during the breakfast window. |
-| **Code holder** | The one confirmed user per breakfast who sees the 4-digit check-in code. |
+| **Code holder** | The one confirmed user per breakfast who sees the 4-digit check-in code. Chosen at the 12 h check (spec 03). |
 | **Arrived** | State of a confirmed user whose check-in succeeded. |
-| **Held breakfast** | A breakfast that was not cancelled and has at least 3 arrived users. |
+| **Held breakfast** | A breakfast that was not cancelled and has at least 3 arrived users. Group composition is checked only at the 12 h check, not after the meetup. |
 | **Cancelled breakfast** | A breakfast stopped by one of the cancellation checks. No charge, no effect on attendance record. |
-| **No-show** | A confirmed user who did not check in during the window, or left after confirming. |
+| **No-show** | A confirmed user who did not check in during the window ("not arrived" in spec 03), or left after confirming. |
 | **Attendance record** | Per user: number of breakfasts attended (arrived) and number of no-shows. "Best attendance record" = most breakfasts attended. |
 | **First-timer** | A user with no attended breakfasts and no no-shows. |
 | **Pause** | A period when a user cannot join breakfasts. |
