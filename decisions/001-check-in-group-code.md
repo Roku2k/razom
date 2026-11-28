@@ -1,7 +1,7 @@
 # 001 — Check-in with a group code
 
 **Date:** 2026-11
-**Status:** draft (options and reasoning to be completed by Valerii)
+**Status:** decided
 **Spec:** /specs/03-check-in-code.md
 
 ## Problem
@@ -16,20 +16,22 @@ becoming held breakfasts) can't be measured.
 - Users meet strangers, so the check-in must not expose names or extra personal data.
 
 ## Options considered
-<!-- Confirm or edit: these are the options to compare. -->
-- Self-report ("I'm here" button only)
-- Location check (GPS near the venue)
-- Code shown by venue staff
-- Group code held by one participant
+- **Self-report:** each user taps "I'm here" on their own.
+- **Location check (GPS):** the app checks the user is near the venue.
+- **Group code:** one participant holds a code; the others enter it to confirm arrival.
 
 ## Decision
-Group code: one participant per breakfast (best attendance record) sees a 4-digit
-code during the breakfast window; others enter it to confirm arrival. If the holder
-hasn't arrived 15 minutes after start, the code passes to the next person who says
-they're here.
+Group code: one participant per breakfast (the one with the most breakfasts attended)
+sees a 4-digit code during the breakfast window; others enter it to confirm arrival.
+If the holder hasn't arrived by 15 minutes after start, the code passes to the next
+person who says they're here.
 
 ## Why
-<!-- Add your reasoning: why the group code beat the other options. -->
+- The goal is to know who actually came, confirmed **within the group**: a code can
+  only be entered by someone sitting with the person who holds it.
+- Self-report can't be confirmed by anyone else, so no-show rules would rest on trust.
+- The group code is already specified for MVP (spec 03) and needs no extra setup.
+  GPS can be considered in later versions.
 
 ## Consequences
 - Attendance becomes evidence-based, so no-show rules and appeals have a basis.
