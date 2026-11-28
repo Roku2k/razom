@@ -68,7 +68,7 @@ so they can meet new people offline.
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
 | Breakfast | id, venueId, startsAt (Europe/Kyiv), status (planned / cancelled / held / not held) |
 | Membership | breakfastId, userId, status (joined / confirmed / left / arrived / no-show), confirmedAt, arrivedAt, failedAttempts |
-| CheckInCode | breakfastId, code, holderUserId, createdAt, revokedAt |
+| CheckInCode | breakfastId, code, holderUserId (null if the holder left during the window), createdAt, revokedAt (set when a handover replaces it) |
 | Venue | id, name, address |
 | Report | id, breakfastId, reporterId, reportedId, reason, createdAt |
 
