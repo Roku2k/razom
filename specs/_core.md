@@ -1,0 +1,76 @@
+# Razom — core definitions
+
+Shared terms, roles and rules used by every feature spec.
+Feature specs reference this file instead of repeating it.
+If a feature spec contradicts this file, this file wins until the conflict is resolved.
+
+**Status:** ready
+
+## 1. Product in one line
+Razom matches people into small mixed groups (3–5) who meet for breakfast in Odesa,
+so they can meet new people offline.
+
+## 2. Glossary
+
+| Term | Definition |
+|------|------------|
+| **User** | A person with a completed profile (phone verified, age, interests, photo). |
+| **Breakfast** | One planned meetup: one group, one venue, one date and start time. |
+| **Group** | The users assigned to one breakfast. Size 3–5. |
+| **Join** | A user taps "Join" and is placed into the nearest available breakfast. |
+| **Joined** | State of a user who joined a breakfast and has not left it. |
+| **Confirm** | A joined user confirms they will come. Allowed until 12 h before start. |
+| **Confirmed** | State of a user who confirmed. Only confirmed users can check in. |
+| **Breakfast window** | From 10 min before start to 30 min after start. |
+| **Check-in** | A confirmed user proves arrival at the venue during the breakfast window. |
+| **Code holder** | The one confirmed user per breakfast who sees the 4-digit check-in code. Chosen at the 12 h check (spec 03). |
+| **Arrived** | State of a confirmed user whose check-in succeeded. |
+| **Held breakfast** | A breakfast that was not cancelled and has at least 3 arrived users. Group composition is checked only at the 12 h check, not after the meetup. |
+| **Cancelled breakfast** | A breakfast stopped by one of the cancellation checks. No charge, no effect on attendance record. |
+| **No-show** | A confirmed user who did not check in during the window ("not arrived" in spec 03), or left after confirming. |
+| **Attendance record** | Per user: number of breakfasts attended (arrived) and number of no-shows. "Best attendance record" = most breakfasts attended. |
+| **First-timer** | A user with no attended breakfasts and no no-shows. |
+| **Pause** | A period when a user cannot join breakfasts. |
+| **Report** | A complaint one user files about another member of their group. |
+
+## 3. Roles
+
+| Role | Can |
+|------|-----|
+| **User** | Fill profile, join, confirm, leave, check in, rate, report |
+| **Code holder** | Everything a user can, plus see the check-in code during the window |
+| **Admin** | Pick venues, review no-show appeals, review reports, pause or remove users |
+
+## 4. Global rules
+
+- **City:** Odesa, city center only (at launch).
+- **Time zone:** all times are Europe/Kyiv.
+- **Slots:** Saturday or Sunday, 11:00.
+- **Group size:** 3–5 users.
+- **Group composition:** at least 1 woman. Women-only groups are allowed.
+  Men-only groups do not go ahead. Default target mix: 3 women + 2 men or 2 women + 3 men.
+- **Frequency:** one breakfast per week per group.
+- **Venue:** chosen by admin; venue name sent to the group 24 h before start.
+- **Cancellation checks:**
+  - 24 h before start: cancel if fewer than 3 joined.
+  - 12 h before start: cancel if fewer than 3 confirmed, or if the confirmed group is men-only.
+- **Not confirming** by the 12 h deadline is not a no-show; the user just loses the spot.
+- **Leaving after confirming** counts as a no-show. An arrived member cannot leave.
+- **Payment:** everyone pays for their own order at the venue.
+- **Privacy:** member names are not shown when leaving a group; only when reporting.
+- **Languages:** Ukrainian and English.
+
+## 5. Main entities
+
+| Entity | Key fields |
+|--------|-----------|
+| User | id, phone, age, gender, interests, photo, language, pausedUntil, removed |
+| AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
+| Breakfast | id, venueId, startsAt (Europe/Kyiv), status (planned / cancelled / held / not held) |
+| Membership | breakfastId, userId, status (joined / confirmed / left / arrived / no-show), confirmedAt, arrivedAt, failedAttempts |
+| CheckInCode | breakfastId, code, holderUserId (null if the holder left during the window), createdAt, revokedAt (set when a handover replaces it) |
+| Venue | id, name, address |
+| Report | id, breakfastId, reporterId, reportedId, reason, createdAt |
+
+## 6. Out of scope for MVP
+Air-raid alert rules, payment screen, venue partnerships, native apps.
