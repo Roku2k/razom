@@ -1,0 +1,1000 @@
+openapi: 3.1.0
+info:
+  title: Razom User API
+  version: 0.1.0
+  description: |
+    REST API (JSON) used by the Razom mobile-first web app.
+    MVP scope: user side only. The Admin API will be specified separately.
+
+    ## Conventions
+    - All requests and responses use JSON (`application/json`), except the photo upload (`multipart/form-data`).
+    - Field names use camelCase.
+    - All dates and times use ISO 8601 in UTC (e.g. `2026-12-06T09:00:00Z`). The app shows them in Kyiv time.
+    - All durations are in seconds (`expiresIn`, `resendAfter`, `retryAfter`).
+    - The app sends `Accept-Language: uk` or `en`. Text from the server (interest names, error messages) is returned in that language.
+    - Authenticated requests send `Authorization: Bearer <accessToken>`.
+    - The server checks the user's status on every request. A removed user gets `403 ACCOUNT_REMOVED` even if their token is still valid.
+    - Every error uses the same shape (see `Error`). `code` is stable and meant for app logic; `message` is readable text.
+
+    ## Breakfast lifecycle (summary)
+    - Fixed slots: Saturday or Sunday 11:00 (Kyiv time), Odesa city center.
+    - Groups of 3-5 people, at most 3 women and at most 3 men.
+    - **24 h check:** cancel if fewer than 3 joined. Joining closes here. The venue becomes visible.
+    - **12 h check:** cancel if fewer than 3 confirmed, or if no woman confirmed. Members who did not confirm lose their spot (not a no-show). The code holder is picked.
+    - **Check-in window:** from 10 min before to 30 min after the start.
+    - When the window closes, every confirmed member who has not arrived becomes a no-show. 3 or more arrived = `held`, otherwise `not_held`.
+
+    ## No-show rule
+    1st no-show = warning + 1-week pause; 2nd = 1-month pause; 3rd = permanent removal.
+    The counter resets after attending 3 breakfasts in a row. A cancelled breakfast never affects the attendance record.
+servers:
+- url: /api/v1
+
+tags:
+- name: Auth
+- name: Profile
+- name: Breakfasts
+- name: Check-in
+- name: After the breakfast
+
+security:
+- bearerAuth: []
+
+paths:
+  /auth/code:
+    post:
+      tags: [Auth]
+      operationId: requestCode
+      summary: Send a login code to the user's Telegram
+      description: |
+        Sends a 4-digit code to the Telegram account linked to the phone number.
+        The code is valid for 2 minutes. A new code can be requested after 60 seconds.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone:
+                  type: string
+                  description: Phone number in international format (E.164).
+                  pattern: '^\+[1-9]\d{7,14}$'
+                  examples: ['+380501234567']
+      responses:
+        '200':
+          description: Code sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expiresIn, resendAfter]
+                properties:
+                  expiresIn:
+                    type: integer
+                    description: Seconds until the code expires.
+                    examples: [120]
+                  resendAfter:
+                    type: integer
+                    description: Seconds until a new code can be requested.
+                    examples: [60]
+        '400':
+          $ref: '#/components/responses/Error'
+          description: '`INVALID_PHONE`: the phone number is not in a valid format.'
+        '422':
+          $ref: '#/components/responses/Error'
+          description: '`NO_TELEGRAM`: there is no Telegram account for this number.'
+        '429':
+          $ref: '#/components/responses/Error'
+          description: '`TOO_MANY_REQUESTS`: a new code was requested too soon or too often.'
+
+  /auth/verify:
+    post:
+      tags: [Auth]
+      operationId: verifyCode
+      summary: Check the code and sign in
+      description: |
+        Returns an access token valid for 30 days (MVP: no refresh token).
+        After 5 wrong attempts the user must request a new code.
+        Paused users can sign in; they just cannot join breakfasts.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code]
+              properties:
+                phone:
+                  type: string
+                  pattern: '^\+[1-9]\d{7,14}$'
+                  examples: ['+380501234567']
+                code:
+                  type: string
+                  pattern: '^\d{4}$'
+                  examples: ['4821']
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, expiresIn, isNewUser, profileComplete]
+                properties:
+                  accessToken:
+                    type: string
+                    examples: [eyJhbGciOi...]
+                  expiresIn:
+                    type: integer
+                    description: Seconds until the token expires (30 days).
+                    examples: [2592000]
+                  isNewUser:
+                    type: boolean
+                    examples: [true]
+                  profileComplete:
+                    type: boolean
+                    description: If false, the app sends the user to the profile screen.
+                    examples: [false]
+        '400':
+          $ref: '#/components/responses/Error'
+          description: '`INVALID_CODE`: wrong code. The error includes `attemptsLeft`.'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: '`ACCOUNT_REMOVED`: the user was removed after a 3rd no-show.'
+        '410':
+          $ref: '#/components/responses/Error'
+          description: '`CODE_EXPIRED`: the code is older than 2 minutes.'
+        '429':
+          $ref: '#/components/responses/Error'
+          description: '`TOO_MANY_ATTEMPTS`: 5 wrong attempts; a new code must be requested.'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Sign out
+      description: Invalidates the current access token on the server.
+      responses:
+        '204':
+          description: Signed out
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /me:
+    get:
+      tags: [Profile]
+      operationId: getMe
+      summary: Get my profile and status
+      responses:
+        '200':
+          description: The signed-in user's profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountRemoved'
+    patch:
+      tags: [Profile]
+      operationId: updateMe
+      summary: Update my profile
+      description: |
+        Send only the fields that change.
+        - `birthDate` can be set once. On first save the user must be 20-45 years old.
+          Users who later turn 46 or older can keep using Razom.
+        - After it is first saved, `birthDate` cannot be changed (support fixes genuine mistakes manually).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+            example:
+              firstName: Valerii
+              interests: [hiking, startups, coffee, books]
+      responses:
+        '200':
+          description: The full updated profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: |
+            `VALIDATION_ERROR`: one or more fields are invalid. The error includes `fields`,
+            e.g. `{"birthDate": "Razom is for ages 20-45"}` or `{"interests": "Choose between 3 and 7 interests"}`.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountRemoved'
+        '409':
+          $ref: '#/components/responses/Error'
+          description: '`BIRTHDATE_LOCKED`: the birth date was already saved and cannot be changed.'
+
+  /me/photo:
+    put:
+      tags: [Profile]
+      operationId: uploadPhoto
+      summary: Upload or replace my photo
+      description: |
+        Accepted formats: JPG, PNG, HEIC, WebP. Max 10 MB. Min 400 x 400 px.
+        The server resizes the photo to 1080 px, converts it to JPEG and removes all EXIF data (including location).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Photo saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [photoUrl]
+                properties:
+                  photoUrl:
+                    type: string
+                    format: uri
+                    examples: ['https://cdn.razom.app/photos/a3f1.jpg']
+        '400':
+          $ref: '#/components/responses/Error'
+          description: '`IMAGE_TOO_SMALL`: smaller than 400 x 400 px.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountRemoved'
+        '413':
+          $ref: '#/components/responses/Error'
+          description: '`FILE_TOO_LARGE`: over 10 MB.'
+        '415':
+          $ref: '#/components/responses/Error'
+          description: '`UNSUPPORTED_FORMAT`: not JPG, PNG, HEIC or WebP.'
+
+  /interests:
+    get:
+      tags: [Profile]
+      operationId: listInterests
+      summary: List the interests users can choose from
+      description: Names are returned in the language from the `Accept-Language` header.
+      responses:
+        '200':
+          description: All interests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Interest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /breakfasts/join:
+    post:
+      tags: [Breakfasts]
+      operationId: joinBreakfast
+      summary: Join the nearest open breakfast
+      description: |
+        Puts the user into the nearest breakfast that is still `forming` (more than 24 h before the start),
+        has space (max 5) and fits the gender rules (max 3 women, max 3 men).
+        If none fits, a new breakfast is created with this user in it.
+
+        Rules:
+        - One upcoming breakfast per user at a time.
+        - One breakfast per week (the breakfast's Saturday/Sunday). Leaving does not free the week;
+          a cancelled breakfast does not count toward the limit.
+        - Paused users cannot join.
+      responses:
+        '201':
+          description: Joined
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Breakfast'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: |
+            `USER_PAUSED`: the user is paused; the error includes `pausedUntil`.
+            `ACCOUNT_REMOVED`: the user was removed.
+        '409':
+          $ref: '#/components/responses/Error'
+          description: |
+            `ALREADY_JOINED`: the user already has an upcoming breakfast.
+            `WEEKLY_LIMIT_REACHED`: the user already joined a breakfast this week; the error includes `nextAvailableWeek`.
+        '422':
+          $ref: '#/components/responses/Error'
+          description: '`PROFILE_INCOMPLETE`: the profile is not filled in.'
+
+  /me/breakfasts:
+    get:
+      tags: [Breakfasts]
+      operationId: listMyBreakfasts
+      summary: My upcoming and past breakfasts
+      description: If `upcoming` is empty, the app disables the Group tab.
+      responses:
+        '200':
+          description: My breakfasts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [upcoming, past]
+                properties:
+                  upcoming:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BreakfastSummary'
+                  past:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BreakfastSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountRemoved'
+
+  /breakfasts/{id}:
+    parameters:
+    - $ref: '#/components/parameters/BreakfastId'
+    get:
+      tags: [Breakfasts]
+      operationId: getBreakfast
+      summary: Breakfast details
+      description: |
+        Only members of the breakfast can see it. Members are visible straight after joining.
+        `venue` is `null` until the 24 h check; the server hides it, not only the app.
+      responses:
+        '200':
+          description: The breakfast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Breakfast'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: '`NOT_A_MEMBER`: the user is not in this breakfast.'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /breakfasts/{id}/confirm:
+    parameters:
+    - $ref: '#/components/parameters/BreakfastId'
+    post:
+      tags: [Breakfasts]
+      operationId: confirmBreakfast
+      summary: Confirm I'm coming
+      description: Possible any time after joining, up to `confirmDeadline` (12 h before the start).
+      responses:
+        '200':
+          description: Confirmed; returns the updated breakfast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Breakfast'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: '`NOT_A_MEMBER`'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Error'
+          description: |
+            `CONFIRM_CLOSED`: less than 12 h left; the spot is lost.
+            `ALREADY_CONFIRMED`.
+
+  /breakfasts/{id}/leave:
+    parameters:
+    - $ref: '#/components/parameters/BreakfastId'
+    post:
+      tags: [Breakfasts]
+      operationId: leaveBreakfast
+      summary: Leave the breakfast
+      description: |
+        - Before the 24 h check, leaving is always free.
+        - After the 24 h check, leaving a breakfast you have confirmed counts as a no-show.
+        - Leaving does not free the week (one breakfast per week).
+        - The app warns the user before leaving when a no-show would be recorded.
+        - The leave screen must not show any member names.
+      responses:
+        '200':
+          description: Left; tells the app whether a no-show was recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: '`NOT_A_MEMBER`'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Error'
+          description: '`ALREADY_STARTED`: the breakfast has started; leaving is no longer possible.'
+
+  /breakfasts/{id}/check-in:
+    parameters:
+    - $ref: '#/components/parameters/BreakfastId'
+    get:
+      tags: [Check-in]
+      operationId: getCheckIn
+      summary: Check-in status
+      description: |
+        `code` is returned only to the code holder, and only while the window is open.
+        The app refreshes this every 10 seconds while the check-in screen and the window are open,
+        and immediately when the app returns to the foreground.
+
+        Code holder: picked at the 12 h check (most breakfasts attended; ties broken randomly,
+        preferring people who attended before). Re-picked if they leave before the start.
+        If the holder has not tapped "I'm here" 15 minutes after the start, the code passes to the
+        next person who tapped "I'm here".
+      responses:
+        '200':
+          description: Check-in state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: '`NOT_A_MEMBER`'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /breakfasts/{id}/check-in/here:
+    parameters:
+    - $ref: '#/components/parameters/BreakfastId'
+    post:
+      tags: [Check-in]
+      operationId: checkInHere
+      summary: "I'm here"
+      description: |
+        Everyone, including the code holder, taps "I'm here".
+        - The holder is marked `arrived` straight away.
+        - Others are put in line for a code handover, then enter the code.
+      responses:
+        '200':
+          description: Updated check-in state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: '`NOT_CONFIRMED`: only confirmed members can check in. `NOT_A_MEMBER`.'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Error'
+          description: '`CHECKIN_NOT_OPEN`: outside the window. `ALREADY_ARRIVED`.'
+
+  /breakfasts/{id}/check-in/code:
+    parameters:
+    - $ref: '#/components/parameters/BreakfastId'
+    post:
+      tags: [Check-in]
+      operationId: checkInCode
+      summary: Enter the group code
+      description: |
+        Entering the code also counts as "I'm here".
+        Lock is per person: after 5 wrong attempts, the user waits 3 minutes and gets 5 new attempts.
+        A code handover also resets attempts and unlocks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  pattern: '^\d{4}$'
+                  examples: ['4821']
+      responses:
+        '200':
+          description: Arrived; returns the check-in state with `myState` = `arrived`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInState'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: '`WRONG_CODE`: the error includes `attemptsLeft`.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: '`NOT_CONFIRMED`. `NOT_A_MEMBER`.'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Error'
+          description: '`CHECKIN_NOT_OPEN`. `ALREADY_ARRIVED`.'
+        '423':
+          $ref: '#/components/responses/Error'
+          description: '`CHECKIN_LOCKED`: 5 wrong attempts. The error includes `retryAfter` (180 seconds).'
+
+  /breakfasts/{id}/rating:
+    parameters:
+    - $ref: '#/components/parameters/BreakfastId'
+    post:
+      tags: [After the breakfast]
+      operationId: rateBreakfast
+      summary: '"Would you meet this group again?"'
+      description: |
+        One tap. Only people who checked in can rate, once per breakfast,
+        within 48 hours after the check-in window closes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [meetAgain]
+              properties:
+                meetAgain:
+                  type: boolean
+                  examples: [true]
+      responses:
+        '201':
+          description: Rating saved
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: '`NOT_ARRIVED`: only people who checked in can rate.'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Error'
+          description: '`ALREADY_RATED`. `RATING_CLOSED`: more than 48 hours have passed.'
+
+  /breakfasts/{id}/reports:
+    parameters:
+    - $ref: '#/components/parameters/BreakfastId'
+    post:
+      tags: [After the breakfast]
+      operationId: reportMember
+      summary: Report a member
+      description: |
+        Possible from the start of the check-in window until 7 days after it closes.
+        No-show is not a report reason (no-shows come only from check-in).
+
+        What the server does:
+        - The reporter and the reported person are never matched again.
+        - The team is notified.
+        - 2 reports from different breakfasts = the reported person is paused until the team reviews it.
+
+        The response does not say what happens to the reported person, and the reported person
+        is never told who reported them. The report screen shows "If you're in danger, call 102".
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportRequest'
+            example:
+              memberId: m_3
+              reason: INAPPROPRIATE_BEHAVIOUR
+              comment: Was rude and aggressive to another member
+      responses:
+        '201':
+          description: Report received
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reportId]
+                properties:
+                  reportId:
+                    type: string
+                    examples: [r_8f21]
+        '400':
+          $ref: '#/components/responses/Error'
+          description: '`CANNOT_REPORT_SELF`. `VALIDATION_ERROR` (e.g. comment missing for `OTHER`).'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: '`NOT_A_MEMBER`'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Error'
+          description: |
+            `ALREADY_REPORTED`: this person was already reported for this breakfast.
+            `REPORT_NOT_OPEN`: before the check-in window, or more than 7 days after.
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Access token from `POST /auth/verify`, valid for 30 days.
+
+  parameters:
+    BreakfastId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: b7e2c1a0
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: '`UNAUTHORIZED`: missing, invalid or expired token.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    AccountRemoved:
+      description: '`ACCOUNT_REMOVED`: the user was removed.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: '`NOT_FOUND`: the breakfast does not exist.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable error code for app logic.
+              examples: [INVALID_CODE]
+            message:
+              type: string
+              description: Readable text in the request language.
+              examples: [The code is incorrect]
+            fields:
+              type: object
+              description: For `VALIDATION_ERROR`, a message per invalid field.
+              additionalProperties:
+                type: string
+              examples:
+              - interests: Choose between 3 and 7 interests
+            attemptsLeft:
+              type: integer
+              description: For `INVALID_CODE` and `WRONG_CODE`.
+            retryAfter:
+              type: integer
+              description: Seconds to wait, for `CHECKIN_LOCKED` and `TOO_MANY_REQUESTS`.
+            pausedUntil:
+              type: string
+              format: date-time
+              description: For `USER_PAUSED`.
+            nextAvailableWeek:
+              type: string
+              format: date
+              description: For `WEEKLY_LIMIT_REACHED`; the Saturday of the next week the user can join.
+
+    Profile:
+      type: object
+      required: [id, phone, profileComplete, status, noShowCount, language]
+      properties:
+        id:
+          type: string
+          examples: [a3f1c2d4]
+        phone:
+          type: string
+          examples: ['+380501234567']
+        email:
+          type: [string, 'null']
+          format: email
+          examples: [valerii@example.com]
+        firstName:
+          type: [string, 'null']
+          description: Shown to the group.
+          examples: [Valerii]
+        birthDate:
+          type: [string, 'null']
+          format: date
+          description: Locked after first save. Others only see the age.
+          examples: ['1993-05-14']
+        gender:
+          type: [string, 'null']
+          enum: [female, male, null]
+          examples: [male]
+        interests:
+          type: array
+          items:
+            type: string
+          examples:
+          - [hiking, startups, coffee]
+        photoUrl:
+          type: [string, 'null']
+          format: uri
+          examples: ['https://cdn.razom.app/photos/a3f1.jpg']
+        language:
+          type: string
+          enum: [uk, en]
+          examples: [uk]
+        profileComplete:
+          type: boolean
+          description: True when email, firstName, birthDate, gender, 3-7 interests and a photo are set.
+          examples: [true]
+        status:
+          type: string
+          enum: [active, paused]
+          description: Removed users never get a profile; they get `403 ACCOUNT_REMOVED`.
+          examples: [active]
+        pausedUntil:
+          type: [string, 'null']
+          format: date-time
+          examples: [null]
+        noShowCount:
+          type: integer
+          examples: [0]
+    ProfileUpdate:
+      type: object
+      description: Send only the fields that change.
+      minProperties: 1
+      properties:
+        email:
+          type: string
+          format: email
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 50
+        birthDate:
+          type: string
+          format: date
+          description: Can be set once. Must give an age of 20-45 on first save.
+        gender:
+          type: string
+          enum: [female, male]
+        interests:
+          type: array
+          items:
+            type: string
+          minItems: 3
+          maxItems: 7
+          uniqueItems: true
+        language:
+          type: string
+          enum: [uk, en]
+
+    Interest:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          examples: [hiking]
+        name:
+          type: string
+          examples: [Hiking]
+    BreakfastStatus:
+      type: string
+      description: |
+        `forming`: people are joining (more than 24 h before).
+        `scheduled`: passed the 24 h check; venue visible.
+        `confirmed`: passed the 12 h check; will happen.
+        `in_progress`: check-in window open.
+        `held`: 3 or more arrived. `not_held`: fewer than 3 arrived.
+        `cancelled`: cancelled at the 24 h or 12 h check.
+      enum: [forming, scheduled, confirmed, in_progress, held, not_held, cancelled]
+
+    MyStatus:
+      type: string
+      description: |
+        `joined` -> `confirmed` -> `arrived`.
+        `left`: left the breakfast. `lost_spot`: did not confirm in time (not a no-show).
+        `no_show`: did not check in, or left after confirming after the 24 h check.
+      enum: [joined, confirmed, arrived, left, lost_spot, no_show]
+
+    CancelReason:
+      type: [string, 'null']
+      enum: [NOT_ENOUGH_JOINED, NOT_ENOUGH_CONFIRMED, NO_WOMEN, null]
+
+    BreakfastSummary:
+      type: object
+      required: [id, startsAt, status, myStatus, membersCount]
+      properties:
+        id:
+          type: string
+          examples: [b7e2c1a0]
+        startsAt:
+          type: string
+          format: date-time
+          examples: ['2026-12-06T09:00:00Z']
+        status:
+          $ref: '#/components/schemas/BreakfastStatus'
+        myStatus:
+          $ref: '#/components/schemas/MyStatus'
+        membersCount:
+          type: integer
+          examples: [4]
+    Breakfast:
+      type: object
+      required: [id, startsAt, confirmDeadline, status, cancelReason, myStatus, venue, members]
+      properties:
+        id:
+          type: string
+          examples: [b7e2c1a0]
+        startsAt:
+          type: string
+          format: date-time
+          examples: ['2026-12-06T09:00:00Z']
+        confirmDeadline:
+          type: string
+          format: date-time
+          description: 12 h before the start.
+          examples: ['2026-12-05T21:00:00Z']
+        status:
+          $ref: '#/components/schemas/BreakfastStatus'
+        cancelReason:
+          $ref: '#/components/schemas/CancelReason'
+        myStatus:
+          $ref: '#/components/schemas/MyStatus'
+        venue:
+          description: '`null` until the 24 h check.'
+          oneOf:
+          - $ref: '#/components/schemas/Venue'
+          - type: 'null'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+
+    Venue:
+      type: object
+      required: [name, address]
+      properties:
+        name:
+          type: string
+          examples: [Kava Bar]
+        address:
+          type: string
+          examples: ['Derybasivska St, 10, Odesa']
+        mapUrl:
+          type: string
+          format: uri
+          examples: ['https://maps.google.com/?q=Kava+Bar+Odesa']
+    Member:
+      type: object
+      required: [memberId, firstName, age, photoUrl, interests, isMe]
+      properties:
+        memberId:
+          type: string
+          description: Valid only within this breakfast (used for reports). Not the user's ID.
+          examples: [m_3]
+        firstName:
+          type: string
+          examples: [Olena]
+        age:
+          type: integer
+          examples: [29]
+        photoUrl:
+          type: string
+          format: uri
+          examples: ['https://cdn.razom.app/photos/9c2e.jpg']
+        interests:
+          type: array
+          items:
+            type: string
+          examples:
+          - [books, coffee]
+        isMe:
+          type: boolean
+          examples: [false]
+    LeaveResult:
+      type: object
+      required: [noShowRecorded, status, pausedUntil]
+      properties:
+        noShowRecorded:
+          type: boolean
+          examples: [true]
+        status:
+          type: string
+          enum: [active, paused, removed]
+          description: The user's status after leaving.
+          examples: [paused]
+        pausedUntil:
+          type: [string, 'null']
+          format: date-time
+          examples: ['2026-12-13T09:00:00Z']
+    CheckInState:
+      type: object
+      required: [windowOpensAt, windowClosesAt, isOpen, iAmHolder, code, myState, arrivedCount, locked, attemptsLeft]
+      properties:
+        windowOpensAt:
+          type: string
+          format: date-time
+          examples: ['2026-12-06T08:50:00Z']
+        windowClosesAt:
+          type: string
+          format: date-time
+          examples: ['2026-12-06T09:30:00Z']
+        isOpen:
+          type: boolean
+          examples: [true]
+        iAmHolder:
+          type: boolean
+          examples: [true]
+        code:
+          type: [string, 'null']
+          description: Only for the holder while the window is open; otherwise null.
+          examples: ['4821']
+        myState:
+          type: string
+          enum: [not_here, here, arrived]
+          examples: [here]
+        arrivedCount:
+          type: integer
+          examples: [3]
+        locked:
+          type: boolean
+          description: True during the 3-minute cooldown after 5 wrong attempts.
+          examples: [false]
+        retryAfter:
+          type: [integer, 'null']
+          description: Seconds left in the cooldown when locked.
+          examples: [null]
+        attemptsLeft:
+          type: integer
+          examples: [5]
+    ReportRequest:
+      type: object
+      required: [memberId, reason]
+      properties:
+        memberId:
+          type: string
+          examples: [m_3]
+        reason:
+          type: string
+          enum: [INAPPROPRIATE_BEHAVIOUR, HARASSMENT, FAKE_PROFILE, SAFETY_CONCERN, OTHER]
+        comment:
+          type: string
+          maxLength: 1000
+          description: Required when `reason` is `OTHER`, optional otherwise.
+      if:
+        properties:
+          reason:
+            const: OTHER
+      then:
+        required: [comment]
