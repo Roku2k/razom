@@ -1,6 +1,6 @@
 # 03 — Check-in with group code (domain logic)
 
-**Status:** approved (v6)
+**Status:** approved (v6.1)
 **Depends on:** _core.md
 **Must match:** /docs/api/openapi.yaml (leave and check-in endpoints)
 **Decision note:** /decisions/001-check-in-group-code.md
@@ -253,7 +253,9 @@ test are derived by the developer from these fixtures.
   and they become holder and `arrived`.
 - AC-03-30a: Given a handover is already due, when anyone calls `tapImHere`, then that
   handover happens first and the tap is applied to the new state. If the tapping member
-  became holder this way, the call succeeds (not `ALREADY_ARRIVED`).
+  was `confirmed` and became holder this way, the call succeeds. If they had already
+  arrived before the call, it fails with `ALREADY_ARRIVED`, even if they became holder,
+  and the returned state still includes the handover (AC-03-30b).
 - AC-03-30b: Given a handover is already due, when `tapImHere` is called by someone whose tap
   fails with `NOT_CONFIRMED` or `ALREADY_ARRIVED`, then the call fails with that reason and
   the returned state includes the handover. With `WINDOW_CLOSED` nothing changes.
@@ -345,3 +347,4 @@ after 3 minutes or by a handover. In line = `hereAt` is set.
 - New codes never repeat the current or a revoked code.
 - No-shows are reported with a cause ("not arrived" or "left").
 - v6: leaving, the lock and "I'm here" now follow the User API spec.
+- v6.1: a member who had already arrived always gets `ALREADY_ARRIVED` from "I'm here".
