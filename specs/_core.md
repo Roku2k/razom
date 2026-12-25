@@ -57,7 +57,7 @@ so they can meet new people offline.
 - **Not confirming** by the 12 h deadline is not a no-show; the user just loses the spot.
 - **Leaving** is free until the 24 h check, even for a confirmed user. After the 24 h check,
   a confirmed user who leaves counts as a no-show; a user who has not confirmed does not.
-  An arrived member cannot leave, and nobody can leave after the breakfast window closes.
+  An arrived member cannot leave, and nobody can leave once the breakfast has started.
 - **Payment:** everyone pays for their own order at the venue.
 - **Privacy:** member names are not shown when leaving a group; only when reporting.
 - **Languages:** Ukrainian and English.
@@ -69,8 +69,8 @@ so they can meet new people offline.
 | User | id, phone, age, gender, interests, photo, language, pausedUntil, removed |
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
 | Breakfast | id, venueId, startsAt (Europe/Kyiv), status (planned / cancelled / held / not held) |
-| Membership | breakfastId, userId, status (joined / confirmed / left / arrived / no-show), confirmedAt, arrivedAt, failedAttempts |
-| CheckInCode | breakfastId, code, holderUserId (null if the holder left during the window), createdAt, revokedAt (set when a handover replaces it) |
+| Membership | breakfastId, userId, status (joined / confirmed / left / arrived / no-show), confirmedAt, hereAt, arrivedAt, failedAttempts, lockedUntil |
+| CheckInCode | breakfastId, code, holderUserId (null if every member left), createdAt, revokedAt (set when a handover replaces it) |
 | Venue | id, name, address |
 | Report | id, breakfastId, reporterId, reportedId, reason, createdAt |
 

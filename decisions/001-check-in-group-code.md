@@ -36,5 +36,5 @@ person who says they're here.
 ## Consequences
 - Attendance becomes evidence-based, so no-show rules and appeals have a basis.
 - Depends on the holder showing up → handover rule needed.
-- 4-digit codes can be guessed → 5 wrong attempts lock check-in for that user (spec 03).
+- 4-digit codes can be guessed → 5 wrong attempts lock code entry for that user for 3 minutes (spec 03).
 - The holder, and whoever takes over at handover, confirm their own arrival without proof. Accepted for MVP (spec 03, section 6).
