@@ -27,7 +27,7 @@ so they can meet new people offline.
 | **Arrived** | State of a confirmed user whose check-in succeeded. |
 | **Held breakfast** | A breakfast that was not cancelled and has at least 3 arrived users. Group composition is checked only at the 12 h check, not after the meetup. |
 | **Cancelled breakfast** | A breakfast stopped by one of the cancellation checks. No charge, no effect on attendance record. |
-| **No-show** | A confirmed user who did not check in during the window ("not arrived" in spec 03), or left after confirming. |
+| **No-show** | A confirmed user who did not check in during the window ("not arrived" in spec 03), or who left after the 24 h check. |
 | **Attendance record** | Per user: number of breakfasts attended (arrived) and number of no-shows. "Best attendance record" = most breakfasts attended. |
 | **First-timer** | A user with no attended breakfasts and no no-shows. |
 | **Pause** | A period when a user cannot join breakfasts. |
@@ -55,7 +55,9 @@ so they can meet new people offline.
   - 24 h before start: cancel if fewer than 3 joined.
   - 12 h before start: cancel if fewer than 3 confirmed, or if the confirmed group is men-only.
 - **Not confirming** by the 12 h deadline is not a no-show; the user just loses the spot.
-- **Leaving after confirming** counts as a no-show. An arrived member cannot leave.
+- **Leaving** is free until the 24 h check, even for a confirmed user. After the 24 h check,
+  a confirmed user who leaves counts as a no-show; a user who has not confirmed does not.
+  An arrived member cannot leave, and nobody can leave after the breakfast window closes.
 - **Payment:** everyone pays for their own order at the venue.
 - **Privacy:** member names are not shown when leaving a group; only when reporting.
 - **Languages:** Ukrainian and English.

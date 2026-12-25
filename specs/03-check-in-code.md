@@ -1,6 +1,6 @@
 # 03 — Check-in with group code (domain logic)
 
-**Status:** approved (v5)
+**Status:** approved (v6)
 **Depends on:** _core.md
 **Decision note:** /decisions/001-check-in-group-code.md
 **Scope of this spec:** the check-in rules as a pure TypeScript module with unit tests.
@@ -88,7 +88,7 @@ Exact type spellings are up to the developer; names, inputs and outputs are fixe
 |--------|------|
 | `BREAKFAST_CANCELLED` | `createCheckIn` on a breakfast whose status is `cancelled` |
 | `NOT_ENOUGH_CONFIRMED` | `createCheckIn` with fewer than 3 confirmed members |
-| `WINDOW_CLOSED` | Action outside the window |
+| `WINDOW_CLOSED` | Action outside the window. For `leave`: only after the window has closed (leaving before it opens is allowed) |
 | `NOT_CONFIRMED` | User is not a confirmed member (unknown or `left`) |
 | `ALREADY_ARRIVED` | User has already arrived |
 | `LOCKED` | User has 5 failed attempts since the current code |
@@ -110,7 +110,7 @@ First matching reason wins:
 - `requestCode`: `WINDOW_CLOSED` → `NOT_HOLDER` (also for unknown users, `left` members,
   and everyone while `holderUserId` is null).
 - `closeWindow`: `WINDOW_OPEN`.
-- `leave`: `NOT_CONFIRMED` → `CANNOT_LEAVE_AFTER_ARRIVAL`.
+- `leave`: `WINDOW_CLOSED` → `NOT_CONFIRMED` → `CANNOT_LEAVE_AFTER_ARRIVAL`.
 
 ### 3.7 Mapping to _core.md
 - Member status here → Membership status in _core.md: `confirmed` → confirmed,
@@ -178,8 +178,12 @@ test are derived by the developer from these fixtures.
   `WINDOW_CLOSED`.
 
 **Leaving**
-- AC-03-21: Given a confirmed member calls `leave`, then their status becomes `left`.
-  (Under _core.md, leaving after confirming counts as a no-show; consequences: spec 04.)
+- AC-03-21: Given `now` is 11:30:00 or earlier, when a confirmed member calls `leave`,
+  then their status becomes `left`. (This module starts at the 12 h check, so under
+  _core.md every `left` here is a no-show; consequences: spec 04.)
+- AC-03-21a: Given `now` is after 11:30:00, when anyone calls `leave`, then it fails with
+  `WINDOW_CLOSED`. A confirmed member who never checked in stays `confirmed` and is
+  reported by `closeWindow` as "no-show" with cause "not arrived".
 - AC-03-22: Given an `arrived` member calls `leave`, then it fails with
   `CANNOT_LEAVE_AFTER_ARRIVAL`.
 - AC-03-23: Given the holder leaves before the window opens, then a new holder is chosen
@@ -266,7 +270,10 @@ handover.
 - 5-attempt lock; malformed input not counted; handover resets attempts.
 - 3+ arrived = held, regardless of group composition.
 - Code generated at holder choice; regenerated only on handover.
-- Arrived members cannot leave; leaving after confirming = no-show (as in _core.md).
+- Arrived members cannot leave; a confirmed member leaving after the 24 h check = no-show
+  (as in _core.md).
+- Nobody can leave after the window closes, so someone who never came is recorded as
+  "not arrived", not "left" (v6).
 - Self-report by holder and handover taker accepted as MVP risk.
 - Men-only and other cancellation checks are the caller's job; the module only
   re-checks status and confirmed count.
