@@ -1,0 +1,76 @@
+# Turns on GitHub auto-merge for the developer agent's PRs into `dev`.
+# GitHub then merges by itself once the required checks (test, code-review) pass
+# and there are no conflicts. Vercel deploys `dev` after the merge.
+#
+# Auto-merge stays OFF, and the PR waits for Valerii, when:
+#   - the PR was not opened by the developer agent, or comes from a fork
+#   - it touches a protected file (see PROTECTED below)
+#   - `test` and `code-review` are not both required checks on dev
+#
+# Uses pull_request_target, so the rules come from the default branch (main) and a PR
+# cannot change them for itself. Never check out or run the PR's code in this workflow.
+# To stop all auto-merging: Settings → General → untick "Allow auto-merge".
+
+name: Auto-merge to dev
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [dev]
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number }}
+
+jobs:
+  auto-merge:
+    if: >-
+      github.event.pull_request.user.login == 'claude[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      # Specs and agent rules, workflows, dependencies and test/build settings,
+      # deployment settings, environment files, database structure.
+      PROTECTED: >-
+        ^(specs|decisions|\.github|\.claude)/|(^|/)(supabase|prisma|drizzle|db)/|(^|/)migrations?/|\.sql$|(^|/)\.env|(^|/)(CLAUDE|AGENTS)\.md$|^docs/workflow\.md$|(^|/)(package|package-lock|vercel|tsconfig)\.json$|(^|/)[^/]+\.config\.[a-z]+$|(^|/)\.npmrc$|(^|/)(middleware|proxy)\.[a-z]+$
+    steps:
+      - name: Turn auto-merge on or leave the PR for Valerii
+        run: |
+          set -euo pipefail
+
+          # Start from "off", so an error below can never leave it on by accident.
+          if [ "$(gh pr view "$PR" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+            gh pr merge "$PR" --disable-auto
+          fi
+
+          required=$(gh api "repos/$GH_REPO/rules/branches/dev" \
+            --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context')
+          for check in test code-review; do
+            if ! grep -qx "$check" <<<"$required"; then
+              echo "::warning::'$check' is not a required check on dev, so auto-merge stays off."
+              exit 0
+            fi
+          done
+
+          files=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          held=$(grep -E "$PROTECTED" <<<"$files" || true)
+          if [ -n "$held" ]; then
+            {
+              echo "**Waiting for Valerii.** Auto-merge is off because this PR changes protected files:"
+              echo
+              while IFS= read -r file; do echo "- $file"; done <<<"$held"
+            } > comment.md
+            gh pr comment "$PR" --body-file comment.md
+            exit 0
+          fi
+
+          gh pr merge "$PR" --auto --merge --match-head-commit "$HEAD_SHA"
+          echo "Auto-merge is on: GitHub merges this PR when all required checks pass."

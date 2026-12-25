@@ -1,6 +1,6 @@
 # 03 — Check-in with group code (domain logic)
 
-**Status:** ready for review (v5 — after spec review #4)
+**Status:** approved (v5)
 **Depends on:** _core.md
 **Decision note:** /decisions/001-check-in-group-code.md
 **Scope of this spec:** the check-in rules as a pure TypeScript module with unit tests.

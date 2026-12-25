@@ -7,11 +7,12 @@ Humans own intent, specs and release decisions. The agent does the implementatio
 | Branch    | Environment | Who merges into it      | Purpose                                   |
 |-----------|-------------|-------------------------|-------------------------------------------|
 | `feature/*` | PR preview | —                     | Quick look at one feature in isolation    |
-| `dev`     | Dev         | Valerii (agent PRs)     | Integration of all finished features      |
+| `dev`     | Dev         | GitHub auto-merge (agent PRs), Valerii (the rest) | Integration of all finished features |
 | `release` | UAT         | Valerii (PR from `dev`) | Acceptance testing of the next release    |
 | `main`    | Production  | Valerii (PR from `release`) | Live users                            |
 
 The agent never merges and never targets `release` or `main`.
+Dev address: https://razom-dev.vercel.app (Vercel login needed).
 
 ## Steps
 
@@ -23,10 +24,16 @@ The agent never merges and never targets `release` or `main`.
    The agent branches from `dev`, writes code and tests, and opens a PR into `dev`.
 5. **Checks + preview** — tests run on the PR; Vercel deploys a preview.
    The code-reviewer agent (`code-review.yml`, a different model, read-only) checks the PR
-   against the spec's acceptance criteria and posts a verdict.
-   Read its review, then review the code yourself. Ask for fixes with `@claude ...` comments;
-   the reviewer re-checks after every new push.
-6. **Merge to dev** — the feature joins the dev environment. Check it works with other features.
+   against the spec's acceptance criteria, posts a report and passes or fails the PR.
+   If it fails, ask for fixes with an `@claude ...` comment on the PR;
+   the reviewer re-checks after every new push. If it fails twice, look at the spec first.
+6. **Merge to dev** — GitHub merges the agent's PR by itself when all of this is true:
+   `test` and `code-review` passed, no conflicts, and no protected files changed.
+   Vercel then deploys `dev`. Test the feature there, together with the others.
+   Valerii merges by hand when the PR touches protected files: specs, decisions, agent rules,
+   workflows, dependencies, build or deployment settings, environment files, or the database
+   structure. The exact list is `PROTECTED` in `auto-merge.yml`.
+   PRs that were not opened by the agent are never merged automatically.
 7. **Cut a release** — PR `dev → release`. The UAT environment updates.
 8. **UAT** — test every acceptance criterion of every feature in the release on UAT.
    Bugs: open an issue with `@claude fix ...` → fix goes to `dev` → re-promote to `release`.
@@ -38,6 +45,9 @@ The agent never merges and never targets `release` or `main`.
 ## Hotfix (production bug)
 Branch `hotfix/*` from `main` → PR into `main` → after merge, merge `main` back into
 `release` and `dev` so nothing is lost.
+
+## Stop auto-merge
+GitHub → Settings → General → untick "Allow auto-merge". Everything then waits for Valerii.
 
 ## Rollback
 Vercel dashboard → Deployments → promote the previous production deployment.
