@@ -37,10 +37,11 @@ no-show rules and the "held breakfast" metric rely on real attendance.
   is not cancelled; the result is decided by arrivals at close (AC-03-35).
 - Group size upper bound (5) is enforced by matching, not by this module.
 - The module has no timer. The caller runs `applyDueHandover` with the same `now` before
-  every `requestCode`, `checkInWithCode` and `tapImHere` call, and saves the result.
+  every `requestCode` and `checkInWithCode` call, and saves the result. `tapImHere` and
+  `closeWindow` do this themselves.
 - The API layer translates failure reasons into API error codes (e.g. `WINDOW_CLOSED` →
   `CHECKIN_NOT_OPEN`, `LOCKED` → `CHECKIN_LOCKED`) and works out `attemptsLeft` and
-  `retryAfter` from the state.
+  `retryAfter` from the state. Once a lock has expired, `attemptsLeft` is 5.
 
 ### 3.3 Functions
 
@@ -68,7 +69,7 @@ checkInWithCode(state, userId, input: string, now)
 tapImHere(state, userId, now, random)
 applyDueHandover(state, now, random)   // returns the state unchanged if no handover is due
 leave(state, userId, now, random)
-closeWindow(state, now)   // → per member: "arrived" | "no-show" (+ cause "not arrived" | "left"),
+closeWindow(state, now, random)   // → per member: "arrived" | "no-show" (+ cause "not arrived" | "left"),
                           //   breakfast: "held" | "not held"
 ```
 Exact type spellings are up to the developer; names, inputs and outputs are fixed.
@@ -83,11 +84,11 @@ Exact type spellings are up to the developer; names, inputs and outputs are fixe
 - **Draw order:** `random()` is called only when needed, in this order:
   - `createCheckIn`: first the tie-break draw (only if there is a tie), then the code draw.
   - `leave` re-choosing a holder: the tie-break draw only (only if there is a tie).
-  - A handover (in `applyDueHandover` or `tapImHere`): one draw for the new code.
+  - A handover (in `applyDueHandover`, `tapImHere` or `closeWindow`): one draw for the new code.
 
 ### 3.5 Times (relative to `startsAt`, Europe/Kyiv; examples use 11:00)
 - Window: from `startsAt − 10 min` (10:50:00) to `startsAt + 30 min` (11:30:00),
-  both inclusive.
+  both inclusive. All times are compared to the millisecond: 11:30:00.001 is closed.
 - Handover possible: from `startsAt + 15 min` (11:15:00) to `startsAt + 30 min`
   (11:30:00), both inclusive.
 - Leaving possible: until the breakfast starts. 10:59:59 is allowed, 11:00:00 is not.
@@ -186,8 +187,9 @@ test are derived by the developer from these fixtures.
 - AC-03-17b: Given `now` is at or after `lockedUntil`, when the member enters a 4-digit
   code, then `failedAttempts` first resets to 0 and `lockedUntil` to null, and the code is checked as
   usual (5 new attempts).
-- AC-03-17c: Given a locked member, when they tap "I'm here", then it works as for any
-  other member. The lock applies only to entering codes.
+- AC-03-17c: Given `u3` is locked until 11:08:00, when `u3` calls `tapImHere` at 11:06:00,
+  then it succeeds, `hereAt` is 11:06:00 and `lockedUntil` does not change. The lock
+  applies only to entering codes.
 - AC-03-18: Given a member who is `left` or not in the breakfast, when they check in,
   then it fails with `NOT_CONFIRMED`.
 - AC-03-19: Given an `arrived` member, when they check in again, then it fails with
@@ -222,7 +224,9 @@ test are derived by the developer from these fixtures.
 
 **Handover**
 - AC-03-25: A handover is due when `now` is between 11:15:00 and 11:30:00, the holder has
-  not arrived, and at least one other confirmed or arrived member has `hereAt` set.
+  not arrived, no handover has happened yet, and at least one other confirmed or arrived
+  member is in line (`hereAt` is set). Being in line is judged when the function runs. At
+  11:14:59 it is never due; a `left` member never counts.
 - AC-03-25a: Given a handover is due, when `applyDueHandover` runs, then the member with the
   earliest `hereAt` (same time: lowest `userId`) becomes holder and `arrived`.
 - AC-03-26: When a handover happens, then a new code is generated (3.4) and the old one
@@ -232,16 +236,23 @@ test are derived by the developer from these fixtures.
   `lockedUntil` to null.
 - AC-03-29: Given no handover is due, when `applyDueHandover` runs, then the state is
   returned unchanged.
-- AC-03-30: Given nobody was in line at 11:15:00 and the holder has not arrived, when a
-  confirmed non-holder calls `tapImHere` by 11:30:00, then the handover happens in that
-  same call and they become holder and `arrived`.
-- AC-03-31: Given a handover already happened, then no second handover happens.
+- AC-03-30: Given the holder has not arrived and nobody is in line, when a confirmed
+  non-holder calls `tapImHere` at 11:16:00, then the handover happens in that same call
+  and they become holder and `arrived`.
+- AC-03-30a: Given a handover is already due, when anyone calls `tapImHere`, then that
+  handover happens first and the tap is applied to the new state. If the tapping member
+  became holder this way, the call succeeds (not `ALREADY_ARRIVED`).
+- AC-03-31: Given a handover already happened and another member is in line, when
+  `applyDueHandover` runs at 11:20:00, then the state is returned unchanged.
 - AC-03-32: Given the original holder comes after a handover, then they check in with the
   new code like any member.
 
 **Result**
 - AC-03-33: When `closeWindow` runs after 11:30:00, then each member is reported as
   "arrived" or "no-show" (cause "not arrived" or "left").
+- AC-03-33b: Given a handover was due at 11:30:00 but no call triggered it, when
+  `closeWindow` runs, then it first applies that handover as of 11:30:00, so the first
+  person in line is reported as "arrived".
 - AC-03-33a: Given `now` is 11:30:00 or earlier, when `closeWindow` runs, then it fails
   with `WINDOW_OPEN`.
 - AC-03-34: Given 3 or more members arrived, then the breakfast is "held".
@@ -259,14 +270,16 @@ test are derived by the developer from these fixtures.
 - EC-03-6: A member whose lock ends after 11:30 cannot check in any more and is recorded as
   "not arrived". Accepted: their recourse is an admin appeal (_core.md, admin role).
 - EC-03-7: Holder is at the table and shows the code but never taps "I'm here" → from 11:15
-  the code passes to the first member who arrived or tapped. The old holder checks in with
-  the new code.
+  the code passes to the first member who arrived or tapped, and a new code replaces the
+  old one. Intended: the old holder never confirmed being there. They check in with the
+  new code.
 - EC-03-8: Holder comes at 11:15 or later and nobody is in line → they tap "I'm here", stay
   holder and become `arrived`.
 
 ## 7. Accepted risks (MVP)
 - The holder confirms their own arrival without proof ("I'm here").
-- The person who takes over at handover also confirms their own arrival without proof.
+- The person who takes over at handover also confirms their own arrival without proof. So
+  does a member who tapped "I'm here" and becomes holder because the holder left.
 - A member can share the code with someone who is not at the table.
 These are accepted because everyone else at the table needs the code, so a group can't
 be "held" on self-reports alone unless 3 people collude. To be revisited with real data
