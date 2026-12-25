@@ -36,6 +36,10 @@ no-show rules and the "held breakfast" metric rely on real attendance.
   (AC-03-1, AC-03-2) as a safety net.
 - If members leave after the 12 h check and fewer than 3 stay confirmed, the breakfast
   is not cancelled; the result is decided by arrivals at close (AC-03-35).
+- Leaving before the 12 h check never reaches this module: those members are not in the
+  state, so `closeWindow` does not report them. Whether that earlier leave was free or a
+  no-show (24 h check, _core.md) is recorded when they leave, by a later spec. A `left`
+  member in this state always left after the 12 h check, so it is always a no-show.
 - Group size upper bound (5) is enforced by matching, not by this module.
 - The module has no timer. The caller runs `applyDueHandover` with the same `now` before
   every `requestCode` and `checkInWithCode` call, and saves the result. `tapImHere` and
@@ -130,7 +134,7 @@ First matching reason wins:
 - Member status here → Membership status in _core.md: `confirmed` → confirmed,
   `arrived` → arrived, `left` → left.
 - `closeWindow` reports no-shows in _core.md terms: "no-show" with cause "not arrived"
-  (never checked in) or "left" (left after confirming).
+  (never checked in) or "left" (left after the 12 h check).
 - `code`, `holderUserId`, `createdAt` = the current CheckInCode record; each entry in
   `revokedCodes` = an earlier CheckInCode record with `revokedAt` set.
 
@@ -151,8 +155,9 @@ test are derived by the developer from these fixtures.
   fails with `BREAKFAST_CANCELLED`.
 - AC-03-2: Given fewer than 3 confirmed members, when `createCheckIn` runs, then it
   fails with `NOT_ENOUGH_CONFIRMED`.
-- AC-03-3: Given 3+ confirmed members, when `createCheckIn` runs at the 12 h check, then
-  a holder is chosen from confirmed members only.
+- AC-03-3: Given 3 members with status `confirmed`, one `joined` and one `left`, when
+  `createCheckIn` runs, then the state contains only the 3 confirmed members, and the
+  holder is one of them.
 - AC-03-4: The holder is the confirmed member with the highest `attendedCount`.
 - AC-03-5: Given a tie for the highest `attendedCount`, then the holder is picked by the
   tie-break rule (3.4).
