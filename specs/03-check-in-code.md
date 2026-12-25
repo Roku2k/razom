@@ -253,9 +253,7 @@ test are derived by the developer from these fixtures.
   and they become holder and `arrived`.
 - AC-03-30a: Given a handover is already due, when anyone calls `tapImHere`, then that
   handover happens first and the tap is applied to the new state. If the tapping member
-  was `confirmed` and became holder this way, the call succeeds. If they had already
-  arrived before the call, it fails with `ALREADY_ARRIVED` (AC-03-30b), even if they
-  became holder.
+  became holder this way, the call succeeds (not `ALREADY_ARRIVED`).
 - AC-03-30b: Given a handover is already due, when `tapImHere` is called by someone whose tap
   fails with `NOT_CONFIRMED` or `ALREADY_ARRIVED`, then the call fails with that reason and
   the returned state includes the handover. With `WINDOW_CLOSED` nothing changes.
