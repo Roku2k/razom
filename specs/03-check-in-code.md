@@ -177,8 +177,11 @@ test are derived by the developer from these fixtures.
   with `WINDOW_CLOSED`.
 
 **Checking in**
-- AC-03-12: Given the window is open, when the holder calls `tapImHere`, then the holder
-  becomes `arrived`.
+- AC-03-12: Given the window is open and no handover is due, when the holder calls
+  `tapImHere`, then the holder becomes `arrived`.
+- AC-03-12a: Given a handover is due, when the old holder calls `tapImHere`, then the
+  handover happens first, and the old holder gets in line (`hereAt` is set) and stays
+  `confirmed` until they enter the new code.
 - AC-03-13: Given the window is open, when a confirmed member enters the current code,
   then they become `arrived`.
 - AC-03-14: The current code is accepted at any time in the window until a handover
