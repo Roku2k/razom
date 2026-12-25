@@ -1,6 +1,7 @@
 # Development agent for Razom.
 # Trigger: comment "@claude ..." on an issue or PR, or add the "claude" label to an issue.
 # The agent always branches from `dev` and opens PRs into `dev` — never into release or main.
+# It opens the PR itself. auto-merge.yml decides whether GitHub may merge it.
 # It can install dependencies and run lint, type check and tests before pushing.
 
 name: Claude dev agent
@@ -40,6 +41,7 @@ jobs:
         run: npm ci
 
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           base_branch: dev
@@ -47,4 +49,19 @@ jobs:
           claude_args: >-
             --model claude-sonnet-5-5
             --max-turns 30
-            --allowedTools "Bash(npm test:*),Bash(npm run lint:*),Bash(npm run typecheck:*),Bash(npx tsc:*),Bash(npm install:*),Bash(npx vitest:*)"
+            --allowedTools "Bash(npm test:*),Bash(npm run lint:*),Bash(npm run typecheck:*),Bash(npx tsc:*),Bash(npm install:*),Bash(npx vitest:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr list:*)"
+            --append-system-prompt "After you push a new branch for an issue, open the pull request yourself with: gh pr create --base dev --head BRANCH --title TITLE --body BODY. Do this instead of giving a Create a PR link. Follow the PR description rules in CLAUDE.md. Do not open a second PR if the branch already has one. Never merge or approve a PR."
+
+      - name: Check that the PR was opened
+        if: github.event_name == 'issues' || (github.event_name == 'issue_comment' && !github.event.issue.pull_request)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.claude.outputs.branch_name }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BRANCH" ] || [ -z "$(git ls-remote --heads origin "refs/heads/$BRANCH")" ]; then
+            echo "No branch was pushed, so no PR is needed."
+          elif [ "$(gh pr list --head "$BRANCH" --state all --json number --jq length)" = "0" ]; then
+            echo "::error::The agent pushed $BRANCH but did not open a PR. Open it from the Pull requests tab."
+            exit 1
+          fi
