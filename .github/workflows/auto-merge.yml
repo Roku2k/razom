@@ -7,14 +7,15 @@
 #   - it touches a protected file (see PROTECTED below)
 #   - `test` and `code-review` are not both required checks on dev
 #
-# Uses pull_request_target, so the rules come from the default branch (main) and a PR
-# cannot change them for itself. Never check out or run the PR's code in this workflow.
+# Uses pull_request: GitHub blocks pull_request_target in public repos by default.
+# PRs from forks get a read-only token here and are skipped by the `if` below.
+# Never check out or run the PR's code in this workflow.
 # To stop all auto-merging: Settings → General → untick "Allow auto-merge".
 
 name: Auto-merge to dev
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [dev]
 
