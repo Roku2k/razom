@@ -1,4 +1,4 @@
-// Check-in with group code — pure domain logic. Spec: specs/03-check-in-code.md (v5).
+// Check-in with group code — pure domain logic. Spec: specs/03-check-in-code.md (v6).
 // No clock reads, no randomness of its own, no storage, no mutation of inputs.
 
 export type MemberStatus = "confirmed" | "left" | "arrived";
@@ -8,6 +8,10 @@ export type Member = {
   status: MemberStatus;
   attendedCount: number;
   failedAttempts: number;
+  /** First "I'm here" tap or accepted code; set means "in line". */
+  hereAt: Date | null;
+  /** Set by the 5th wrong code; code entry is blocked until then. */
+  lockedUntil: Date | null;
 };
 
 export type CheckInState = {
@@ -25,13 +29,13 @@ export type FailureReason =
   | "BREAKFAST_CANCELLED"
   | "NOT_ENOUGH_CONFIRMED"
   | "WINDOW_CLOSED"
+  | "ALREADY_STARTED"
   | "NOT_CONFIRMED"
   | "ALREADY_ARRIVED"
   | "LOCKED"
   | "INVALID_FORMAT"
   | "WRONG_CODE"
   | "NOT_HOLDER"
-  | "CODE_REQUIRED"
   | "CANNOT_LEAVE_AFTER_ARRIVAL"
   | "WINDOW_OPEN";
 
@@ -61,6 +65,7 @@ export const MIN_CONFIRMED = 3;
 export const MAX_FAILED_ATTEMPTS = 5;
 const WINDOW_BEFORE = 10 * MINUTE;
 const WINDOW_AFTER = 30 * MINUTE;
+const LOCK_DURATION = 3 * MINUTE;
 const HANDOVER_AFTER = 15 * MINUTE;
 const MIN_ARRIVED_FOR_HELD = 3;
 
@@ -133,6 +138,7 @@ export function createCheckIn(
   if (breakfast.status === "cancelled") {
     return { ok: false, reason: "BREAKFAST_CANCELLED" };
   }
+  // Only confirmed members enter the state (AC-03-3); duplicate userIds are ignored.
   const seen = new Set<string>();
   const confirmed: Member[] = [];
   for (const m of breakfast.members) {
@@ -143,6 +149,8 @@ export function createCheckIn(
       status: "confirmed",
       attendedCount: m.attendedCount,
       failedAttempts: 0,
+      hereAt: null,
+      lockedUntil: null,
     });
   }
   if (confirmed.length < MIN_CONFIRMED) {
@@ -185,6 +193,58 @@ export function requestCode(
   return { ok: true, state, code: state.code };
 }
 
+/**
+ * Passes the code to the first person in line when a handover is due; returns the
+ * same state object otherwise. The caller runs this before requestCode and
+ * checkInWithCode (the module has no timer).
+ */
+export function applyDueHandover(
+  state: CheckInState,
+  now: Date,
+  random: RandomFn,
+): CheckInState {
+  const { handover, close } = windowBounds(state.startsAt);
+  const t = now.getTime();
+  if (state.handoverDone || t < handover || t > close) return state;
+  const holder =
+    state.holderUserId === null ? undefined : findMember(state, state.holderUserId);
+  if (!holder || holder.status === "arrived") return state;
+
+  const inLine = state.members
+    .filter(
+      (m) =>
+        m.userId !== holder.userId &&
+        (m.status === "confirmed" || m.status === "arrived") &&
+        m.hereAt !== null,
+    )
+    .sort(
+      (a, b) =>
+        (a.hereAt as Date).getTime() - (b.hereAt as Date).getTime() ||
+        (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0),
+    );
+  if (inLine.length === 0) return state;
+  const next = inLine[0];
+
+  const code = drawNewCode(
+    random,
+    new Set([state.code, ...state.revokedCodes.map((r) => r.code)]),
+  );
+  return {
+    ...state,
+    members: state.members.map((m) => ({
+      ...m,
+      failedAttempts: 0,
+      lockedUntil: null,
+      status: m.userId === next.userId ? "arrived" : m.status,
+    })),
+    holderUserId: next.userId,
+    code,
+    createdAt: now,
+    revokedCodes: [...state.revokedCodes, { code: state.code, revokedAt: now }],
+    handoverDone: true,
+  };
+}
+
 export function checkInWithCode(
   state: CheckInState,
   userId: string,
@@ -195,23 +255,44 @@ export function checkInWithCode(
   const member = findMember(state, userId);
   if (!member || member.status === "left") return fail(state, "NOT_CONFIRMED");
   if (member.status === "arrived") return fail(state, "ALREADY_ARRIVED");
-  if (member.failedAttempts >= MAX_FAILED_ATTEMPTS) return fail(state, "LOCKED");
+  const lockedNow =
+    member.lockedUntil !== null && now.getTime() < member.lockedUntil.getTime();
+  if (lockedNow) return fail(state, "LOCKED");
   if (!/^[0-9]{4}$/.test(input)) return fail(state, "INVALID_FORMAT");
+
+  // An expired lock gives 5 new attempts before the code is checked.
+  const expired = member.lockedUntil !== null;
+  const failedBefore = expired ? 0 : member.failedAttempts;
+  const lockedUntilBefore = null;
+
   if (input !== state.code) {
+    const failedAttempts = failedBefore + 1;
     return {
       ok: false,
       reason: "WRONG_CODE",
       state: {
         ...state,
         members: updateMember(state, userId, {
-          failedAttempts: member.failedAttempts + 1,
+          failedAttempts,
+          lockedUntil:
+            failedAttempts >= MAX_FAILED_ATTEMPTS
+              ? new Date(now.getTime() + LOCK_DURATION)
+              : lockedUntilBefore,
         }),
       },
     };
   }
   return {
     ok: true,
-    state: { ...state, members: updateMember(state, userId, { status: "arrived" }) },
+    state: {
+      ...state,
+      members: updateMember(state, userId, {
+        status: "arrived",
+        hereAt: member.hereAt ?? now,
+        failedAttempts: failedBefore,
+        lockedUntil: lockedUntilBefore,
+      }),
+    },
   };
 }
 
@@ -222,50 +303,26 @@ export function tapImHere(
   random: RandomFn,
 ): { ok: true; state: CheckInState; handover: boolean } | Failure {
   if (!isWindowOpen(state, now)) return fail(state, "WINDOW_CLOSED");
-  const member = findMember(state, userId);
-  if (!member || member.status === "left") return fail(state, "NOT_CONFIRMED");
-  if (member.status === "arrived") return fail(state, "ALREADY_ARRIVED");
-  if (member.failedAttempts >= MAX_FAILED_ATTEMPTS) return fail(state, "LOCKED");
 
-  if (state.holderUserId === userId) {
-    return {
-      ok: true,
-      handover: false,
-      state: { ...state, members: updateMember(state, userId, { status: "arrived" }) },
-    };
+  // A due handover happens first and is kept even if the tap itself fails.
+  const afterDue = applyDueHandover(state, now, random);
+  const before = findMember(state, userId);
+  if (!before || before.status === "left") return fail(afterDue, "NOT_CONFIRMED");
+  // Judged on the state the caller sent: someone already arrived stays "already
+  // arrived" even if the code passes to them in this call.
+  if (before.status === "arrived") return fail(afterDue, "ALREADY_ARRIVED");
+
+  const current = findMember(afterDue, userId) as Member;
+  let next = afterDue;
+  if (current.status !== "arrived") {
+    // The lock does not apply to "I'm here" (AC-03-17c).
+    const patch: Partial<Member> = { hereAt: current.hereAt ?? now };
+    if (afterDue.holderUserId === userId) patch.status = "arrived";
+    next = { ...afterDue, members: updateMember(afterDue, userId, patch) };
+    // Joining the line can make a handover due in this same call (AC-03-30).
+    next = applyDueHandover(next, now, random);
   }
-
-  const holder =
-    state.holderUserId === null ? undefined : findMember(state, state.holderUserId);
-  const holderArrived = holder?.status === "arrived";
-  const handoverPossible =
-    !state.handoverDone &&
-    !holderArrived &&
-    (state.holderUserId === null ||
-      now.getTime() >= windowBounds(state.startsAt).handover);
-  if (!handoverPossible) return fail(state, "CODE_REQUIRED");
-
-  const code = drawNewCode(
-    random,
-    new Set([state.code, ...state.revokedCodes.map((r) => r.code)]),
-  );
-  return {
-    ok: true,
-    handover: true,
-    state: {
-      ...state,
-      members: state.members.map((m) => ({
-        ...m,
-        failedAttempts: 0,
-        status: m.userId === userId ? "arrived" : m.status,
-      })),
-      holderUserId: userId,
-      code,
-      createdAt: now,
-      revokedCodes: [...state.revokedCodes, { code: state.code, revokedAt: now }],
-      handoverDone: true,
-    },
-  };
+  return { ok: true, state: next, handover: next.handoverDone && !state.handoverDone };
 }
 
 export function leave(
@@ -274,21 +331,26 @@ export function leave(
   now: Date,
   random: RandomFn,
 ): { ok: true; state: CheckInState } | Failure {
+  if (now.getTime() >= state.startsAt.getTime()) return fail(state, "ALREADY_STARTED");
   const member = findMember(state, userId);
   if (!member || member.status === "left") return fail(state, "NOT_CONFIRMED");
   if (member.status === "arrived") return fail(state, "CANNOT_LEAVE_AFTER_ARRIVAL");
 
-  const members = updateMember(state, userId, { status: "left" });
+  let members = updateMember(state, userId, { status: "left" });
   let holderUserId = state.holderUserId;
   if (state.holderUserId === userId) {
-    if (now.getTime() < windowBounds(state.startsAt).open) {
-      // Before the window: re-choose by ranking; the code stays the same.
-      holderUserId = chooseHolder(
-        members.filter((m) => m.status === "confirmed"),
-        random,
-      );
-    } else {
-      holderUserId = null;
+    // A new holder is always chosen by ranking; the code stays the same.
+    holderUserId = chooseHolder(
+      members.filter((m) => m.status === "confirmed" || m.status === "arrived"),
+      random,
+    );
+    if (holderUserId !== null) {
+      const chosen = members.find((m) => m.userId === holderUserId) as Member;
+      if (chosen.status === "confirmed" && chosen.hereAt !== null) {
+        members = updateMember({ ...state, members }, chosen.userId, {
+          status: "arrived",
+        });
+      }
     }
   }
   return { ok: true, state: { ...state, members, holderUserId } };
@@ -297,6 +359,7 @@ export function leave(
 export function closeWindow(
   state: CheckInState,
   now: Date,
+  random: RandomFn,
 ):
   | {
       ok: true;
@@ -305,10 +368,11 @@ export function closeWindow(
       breakfast: "held" | "not held";
     }
   | Failure {
-  if (now.getTime() <= windowBounds(state.startsAt).close) {
-    return fail(state, "WINDOW_OPEN");
-  }
-  const members: MemberResult[] = state.members.map((m) =>
+  const { close } = windowBounds(state.startsAt);
+  if (now.getTime() <= close) return fail(state, "WINDOW_OPEN");
+  // A due handover is never lost at close: apply it as of the last window instant.
+  const final = applyDueHandover(state, new Date(close), random);
+  const members: MemberResult[] = final.members.map((m) =>
     m.status === "arrived"
       ? { userId: m.userId, result: "arrived" }
       : {
@@ -321,7 +385,7 @@ export function closeWindow(
   // Group composition is deliberately not checked here (AC-03-36).
   return {
     ok: true,
-    state,
+    state: final,
     members,
     breakfast: arrived >= MIN_ARRIVED_FOR_HELD ? "held" : "not held",
   };
