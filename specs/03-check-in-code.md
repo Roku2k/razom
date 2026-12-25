@@ -26,7 +26,8 @@ no-show rules and the "held breakfast" metric rely on real attendance.
   **new state plus a result**. No mutation, no clock reads, no storage.
 - Every function returns `{ ok: true, state, ... }` or `{ ok: false, state, reason }`.
   On failure the returned state equals the input state, except `failedAttempts` and
-  `lockedUntil` where AC-03-15, AC-03-17 and AC-03-17b say so.
+  `lockedUntil` where AC-03-15, AC-03-17 and AC-03-17b say so, and a due handover, which
+  `tapImHere` keeps even when the tap itself fails (AC-03-30b).
 
 ### 3.2 Caller responsibilities (not this module)
 - Cancellation checks, including the men-only rule at the 12 h check, are done by the
@@ -40,7 +41,8 @@ no-show rules and the "held breakfast" metric rely on real attendance.
   every `requestCode` and `checkInWithCode` call, and saves the result. `tapImHere` and
   `closeWindow` do this themselves.
 - The API layer translates failure reasons into API error codes (e.g. `WINDOW_CLOSED` →
-  `CHECKIN_NOT_OPEN`, `LOCKED` → `CHECKIN_LOCKED`) and works out `attemptsLeft` and
+  `CHECKIN_NOT_OPEN`, `LOCKED` → `CHECKIN_LOCKED`, `INVALID_FORMAT` → `VALIDATION_ERROR`)
+  and works out `attemptsLeft` and
   `retryAfter` from the state. Once a lock has expired, `attemptsLeft` is 5.
 
 ### 3.3 Functions
@@ -180,13 +182,15 @@ test are derived by the developer from these fixtures.
   `WRONG_CODE` and that member's `failedAttempts` goes up by 1.
 - AC-03-16: Given input that is not exactly 4 digits, then it fails with
   `INVALID_FORMAT` and `failedAttempts` does not change.
-- AC-03-17: Given a member's 5th wrong code, then it fails with `WRONG_CODE` and
-  `lockedUntil` is set to `now` + 3 minutes.
+- AC-03-17: Given `u3` has 4 `failedAttempts`, when `u3` enters a wrong 4-digit code at
+  11:05:00, then it fails with `WRONG_CODE`, `failedAttempts` is 5 and `lockedUntil` is
+  11:08:00.
 - AC-03-17a: Given `now` is before `lockedUntil`, when the member enters any input, then it
   fails with `LOCKED` and nothing in the state changes.
 - AC-03-17b: Given `now` is at or after `lockedUntil`, when the member enters a 4-digit
   code, then `failedAttempts` first resets to 0 and `lockedUntil` to null, and the code is checked as
-  usual (5 new attempts).
+  usual (5 new attempts). Input that is not 4 digits still fails with `INVALID_FORMAT` and
+  changes nothing.
 - AC-03-17c: Given `u3` is locked until 11:08:00, when `u3` calls `tapImHere` at 11:06:00,
   then it succeeds, `hereAt` is 11:06:00 and `lockedUntil` does not change. The lock
   applies only to entering codes.
@@ -242,6 +246,9 @@ test are derived by the developer from these fixtures.
 - AC-03-30a: Given a handover is already due, when anyone calls `tapImHere`, then that
   handover happens first and the tap is applied to the new state. If the tapping member
   became holder this way, the call succeeds (not `ALREADY_ARRIVED`).
+- AC-03-30b: Given a handover is already due, when `tapImHere` is called by someone whose tap
+  fails with `NOT_CONFIRMED` or `ALREADY_ARRIVED`, then the call fails with that reason and
+  the returned state includes the handover. With `WINDOW_CLOSED` nothing changes.
 - AC-03-31: Given a handover already happened and another member is in line, when
   `applyDueHandover` runs at 11:20:00, then the state is returned unchanged.
 - AC-03-32: Given the original holder comes after a handover, then they check in with the
@@ -250,9 +257,10 @@ test are derived by the developer from these fixtures.
 **Result**
 - AC-03-33: When `closeWindow` runs after 11:30:00, then each member is reported as
   "arrived" or "no-show" (cause "not arrived" or "left").
-- AC-03-33b: Given a handover was due at 11:30:00 but no call triggered it, when
-  `closeWindow` runs, then it first applies that handover as of 11:30:00, so the first
-  person in line is reported as "arrived".
+- AC-03-33b: Given `u2` has been in line since 11:10:00, the holder has not arrived and no call
+  applied the handover, when `closeWindow` runs at 11:30:01, then it first applies that
+  handover as of 11:30:00, and `u2` is reported as "arrived". The returned state includes
+  the handover; `closeWindow` changes nothing else in the state.
 - AC-03-33a: Given `now` is 11:30:00 or earlier, when `closeWindow` runs, then it fails
   with `WINDOW_OPEN`.
 - AC-03-34: Given 3 or more members arrived, then the breakfast is "held".
@@ -280,7 +288,8 @@ test are derived by the developer from these fixtures.
 - The holder confirms their own arrival without proof ("I'm here").
 - The person who takes over at handover also confirms their own arrival without proof. So
   does a member who tapped "I'm here" and becomes holder because the holder left.
-- A member can share the code with someone who is not at the table.
+- A member can share the code with someone who is not at the table. This includes a holder
+  who saw the code from 10:50 and then left.
 These are accepted because everyone else at the table needs the code, so a group can't
 be "held" on self-reports alone unless 3 people collude. To be revisited with real data
 (GPS is a later option — see decision 001).
