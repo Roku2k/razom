@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Razom User API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     REST API (JSON) used by the Razom mobile-first web app.
     MVP scope: user side only. The Admin API will be specified separately.
@@ -11,7 +11,7 @@ info:
     - Field names use camelCase.
     - All dates and times use ISO 8601 in UTC (e.g. `2026-12-06T09:00:00Z`). The app shows them in Kyiv time.
     - All durations are in seconds (`expiresIn`, `resendAfter`, `retryAfter`).
-    - The app sends `Accept-Language: uk` or `en`. Text from the server (interest names, error messages) is returned in that language.
+    - The app always sets `Accept-Language` to exactly `uk` or `en`, the language of the current page. Anything else counts as `uk`. Text from the server (interest names, error messages) is returned in that language.
     - Authenticated requests send `Authorization: Bearer <accessToken>`.
     - The server checks the user's status on every request. A removed user gets `403 ACCOUNT_REMOVED` even if their token is still valid.
     - Every error uses the same shape (see `Error`). `code` is stable and meant for app logic; `message` is readable text.
@@ -86,7 +86,7 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
           description: |
-            `INVALID_PHONE`: the phone number is not in a valid format.
+            `INVALID_PHONE`: the phone number is not in a valid format, or Telegram refused it.
             `INVALID_EMAIL`: the email address is not in a valid format.
             `VALIDATION_ERROR`: both or neither of `phone` and `email` were sent.
         '422':
@@ -94,7 +94,11 @@ paths:
           description: '`NO_TELEGRAM`: there is no Telegram account for this number. The app offers the email flow.'
         '429':
           $ref: '#/components/responses/Error'
-          description: '`TOO_MANY_REQUESTS`: a new code was requested too soon or too often.'
+          description: |
+            `TOO_MANY_REQUESTS`: a new code was requested too soon or too often. The error includes `retryAfter`.
+            Limits: 1 code in 60 seconds, 5 in an hour and 10 in 24 hours per phone or email; 30 in an hour per IP.
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /auth/verify:
     post:
@@ -129,7 +133,8 @@ paths:
                 properties:
                   accessToken:
                     type: string
-                    examples: [eyJhbGciOi...]
+                    description: A long random text. It carries no information.
+                    examples: [q3Zr0vX...]
                   expiresIn:
                     type: integer
                     description: Seconds until the token expires (30 days).
@@ -143,16 +148,21 @@ paths:
                     examples: [false]
         '400':
           $ref: '#/components/responses/Error'
-          description: '`INVALID_CODE`: wrong code. The error includes `attemptsLeft`.'
+          description: |
+            `INVALID_CODE`: wrong code. The error includes `attemptsLeft`.
+            `INVALID_PHONE`, `INVALID_EMAIL`: wrong format.
+            `VALIDATION_ERROR`: both or neither of `phone` and `email` were sent, or `code` is not 4 digits.
         '403':
           $ref: '#/components/responses/Error'
           description: '`ACCOUNT_REMOVED`: the user was removed after a 3rd no-show.'
         '410':
           $ref: '#/components/responses/Error'
-          description: '`CODE_EXPIRED`: the code is older than 2 minutes.'
+          description: '`CODE_EXPIRED`: the code is older than 2 minutes, was already used, or was never sent.'
         '429':
           $ref: '#/components/responses/Error'
           description: '`TOO_MANY_ATTEMPTS`: 5 wrong attempts; a new code must be requested.'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /auth/logout:
     post:
@@ -165,6 +175,8 @@ paths:
           description: Signed out
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /me:
     get:
@@ -660,6 +672,12 @@ components:
             $ref: '#/components/schemas/Error'
     Unauthorized:
       description: '`UNAUTHORIZED`: missing, invalid or expired token.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: '`SERVICE_UNAVAILABLE`: the code could not be sent, or the server is not ready.'
       content:
         application/json:
           schema:
