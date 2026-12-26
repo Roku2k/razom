@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Razom User API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     REST API (JSON) used by the Razom mobile-first web app.
     MVP scope: user side only. The Admin API will be specified separately.
@@ -45,9 +45,14 @@ paths:
     post:
       tags: [Auth]
       operationId: requestCode
-      summary: Send a login code to the user's Telegram
+      summary: Send a login code by Telegram or email
       description: |
-        Sends a 4-digit code to the Telegram account linked to the phone number.
+        Send either `phone` (Telegram flow, the default) or `email` (for people without Telegram), never both.
+        - `phone`: the 4-digit code goes to the Telegram account linked to the number (Telegram Gateway API).
+        - `email`: the 4-digit code goes to the email address.
+
+        The user can switch between the two flows at any point during sign-up. An account keeps the flow it was
+        created with: one account per phone number, one per sign-in email address.
         The code is valid for 2 minutes. A new code can be requested after 60 seconds.
       security: []
       requestBody:
@@ -55,14 +60,12 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [phone]
-              properties:
-                phone:
-                  type: string
-                  description: Phone number in international format (E.164).
-                  pattern: '^\+[1-9]\d{7,14}$'
-                  examples: ['+380501234567']
+              $ref: '#/components/schemas/CodeRequest'
+            examples:
+              telegram:
+                value: { phone: '+380501234567' }
+              email:
+                value: { email: valerii@example.com }
       responses:
         '200':
           description: Code sent
@@ -82,10 +85,13 @@ paths:
                     examples: [60]
         '400':
           $ref: '#/components/responses/Error'
-          description: '`INVALID_PHONE`: the phone number is not in a valid format.'
+          description: |
+            `INVALID_PHONE`: the phone number is not in a valid format.
+            `INVALID_EMAIL`: the email address is not in a valid format.
+            `VALIDATION_ERROR`: both or neither of `phone` and `email` were sent.
         '422':
           $ref: '#/components/responses/Error'
-          description: '`NO_TELEGRAM`: there is no Telegram account for this number.'
+          description: '`NO_TELEGRAM`: there is no Telegram account for this number. The app offers the email flow.'
         '429':
           $ref: '#/components/responses/Error'
           description: '`TOO_MANY_REQUESTS`: a new code was requested too soon or too often.'
@@ -99,23 +105,19 @@ paths:
         Returns an access token valid for 30 days (MVP: no refresh token).
         After 5 wrong attempts the user must request a new code.
         Paused users can sign in; they just cannot join breakfasts.
+        Send the same `phone` or `email` that the code was requested for.
       security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [phone, code]
-              properties:
-                phone:
-                  type: string
-                  pattern: '^\+[1-9]\d{7,14}$'
-                  examples: ['+380501234567']
-                code:
-                  type: string
-                  pattern: '^\d{4}$'
-                  examples: ['4821']
+              $ref: '#/components/schemas/CodeCheck'
+            examples:
+              telegram:
+                value: { phone: '+380501234567', code: '4821' }
+              email:
+                value: { email: valerii@example.com, code: '4821' }
       responses:
         '200':
           description: Signed in
@@ -189,6 +191,7 @@ paths:
         - `birthDate` can be set once. On first save the user must be 20-45 years old.
           Users who later turn 46 or older can keep using Razom.
         - After it is first saved, `birthDate` cannot be changed (support fixes genuine mistakes manually).
+        - `email` cannot be changed by users who sign in with it.
       requestBody:
         required: true
         content:
@@ -216,7 +219,9 @@ paths:
           $ref: '#/components/responses/AccountRemoved'
         '409':
           $ref: '#/components/responses/Error'
-          description: '`BIRTHDATE_LOCKED`: the birth date was already saved and cannot be changed.'
+          description: |
+            `BIRTHDATE_LOCKED`: the birth date was already saved and cannot be changed.
+            `EMAIL_LOCKED`: the user signs in with this email address, so it cannot be changed.
 
   /me/photo:
     put:
@@ -268,7 +273,7 @@ paths:
     get:
       tags: [Profile]
       operationId: listInterests
-      summary: List the interests users can choose from
+      summary: List the interests users can choose from (a fixed list)
       description: Names are returned in the language from the `Accept-Language` header.
       responses:
         '200':
@@ -711,19 +716,77 @@ components:
               format: date
               description: For `WEEKLY_LIMIT_REACHED`; the Saturday of the next week the user can join.
 
+    Phone:
+      type: string
+      description: Phone number in international format (E.164).
+      pattern: '^\+[1-9]\d{7,14}$'
+      examples: ['+380501234567']
+
+    CodeRequest:
+      type: object
+      description: Exactly one of `phone` or `email`.
+      properties:
+        phone:
+          $ref: '#/components/schemas/Phone'
+        email:
+          type: string
+          format: email
+      oneOf:
+      - required: [phone]
+      - required: [email]
+
+    CodeCheck:
+      type: object
+      description: The code, with exactly one of `phone` or `email`.
+      required: [code]
+      properties:
+        phone:
+          $ref: '#/components/schemas/Phone'
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          pattern: '^\d{4}$'
+          examples: ['4821']
+      oneOf:
+      - required: [phone]
+      - required: [email]
+
+    Icebreaker:
+      type: object
+      required: [questionId, answer]
+      properties:
+        questionId:
+          type: string
+          description: One of the fixed icebreaker questions (defined in the F-02 spec).
+          examples: [perfect_weekend]
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 140
+          examples: [A long walk by the sea and good coffee]
+
     Profile:
       type: object
-      required: [id, phone, profileComplete, status, noShowCount, language]
+      required: [id, signInMethod, phone, email, profileComplete, status, noShowCount, language]
       properties:
         id:
           type: string
           examples: [a3f1c2d4]
-        phone:
+        signInMethod:
           type: string
+          enum: [telegram, email]
+          description: Set at sign-up and never changes.
+          examples: [telegram]
+        phone:
+          type: [string, 'null']
+          description: '`null` for users who sign in by email. Never shown to other users.'
           examples: ['+380501234567']
         email:
           type: [string, 'null']
           format: email
+          description: For notifications. Also the sign-in address when `signInMethod` is `email`. Never shown to other users.
           examples: [valerii@example.com]
         firstName:
           type: [string, 'null']
@@ -748,9 +811,21 @@ components:
           type: [string, 'null']
           format: uri
           examples: ['https://cdn.razom.app/photos/a3f1.jpg']
+        jobLine:
+          type: [string, 'null']
+          maxLength: 80
+          description: Optional. Shown to the group.
+          examples: [Product owner in IT]
+        icebreakers:
+          type: array
+          description: Optional. Shown to the group.
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/Icebreaker'
         language:
           type: string
           enum: [uk, en]
+          description: '`uk` for new users until they switch.'
           examples: [uk]
         profileComplete:
           type: boolean
@@ -794,6 +869,17 @@ components:
           minItems: 3
           maxItems: 7
           uniqueItems: true
+          description: IDs from `GET /interests`.
+        jobLine:
+          type: [string, 'null']
+          maxLength: 80
+          description: Optional. `null` clears it.
+        icebreakers:
+          type: array
+          description: Optional. Replaces the whole list; an empty list clears it.
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/Icebreaker'
         language:
           type: string
           enum: [uk, en]
@@ -897,7 +983,7 @@ components:
           examples: ['https://maps.google.com/?q=Kava+Bar+Odesa']
     Member:
       type: object
-      required: [memberId, firstName, age, photoUrl, interests, isMe]
+      required: [memberId, firstName, age, photoUrl, interests, jobLine, icebreakers, isMe]
       properties:
         memberId:
           type: string
@@ -919,6 +1005,14 @@ components:
             type: string
           examples:
           - [books, coffee]
+        jobLine:
+          type: [string, 'null']
+          examples: [Teacher]
+        icebreakers:
+          type: array
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/Icebreaker'
         isMe:
           type: boolean
           examples: [false]

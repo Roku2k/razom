@@ -48,8 +48,8 @@ jobs:
           branch_prefix: feature/
           claude_args: >-
             --model claude-sonnet-5-5
-            --max-turns 30
-            --allowedTools "Bash(npm test:*),Bash(npm run lint:*),Bash(npm run typecheck:*),Bash(npx tsc:*),Bash(npm install:*),Bash(npx vitest:*),Bash(npx drizzle-kit generate:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr list:*)"
+            --max-turns 100
+            --allowedTools "Bash(npm test:*),Bash(npm run lint:*),Bash(npm run typecheck:*),Bash(npm run build:*),Bash(npx tsc:*),Bash(npm install:*),Bash(npx vitest:*),Bash(npx drizzle-kit generate:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr list:*)"
             --append-system-prompt "After you push a new branch for an issue, open the pull request yourself with: gh pr create --base dev --head BRANCH --title TITLE --body BODY. Do this instead of giving a Create a PR link. Follow the PR description rules in CLAUDE.md. Do not open a second PR if the branch already has one. Never merge or approve a PR."
 
       - name: Check that the PR was opened
