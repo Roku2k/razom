@@ -384,6 +384,10 @@ export function SignInFlow({ lang }: { lang: Locale }) {
                 aria-describedby={describedBy([!!shownCodeError && errorId, resent && "sign-in-resent"])}
                 onFocus={() => setCodeFocused(true)}
                 onBlur={() => setCodeFocused(false)}
+                onClick={(event) => {
+                  // AC-01-39: tapping the boxes changes nothing while the wrong-code error is shown.
+                  if (wrong) event.currentTarget.select();
+                }}
                 onChange={(event) => {
                   setCode(onlyCodeDigits(event.target.value));
                   setCodeError(null);

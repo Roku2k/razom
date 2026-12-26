@@ -83,7 +83,7 @@ describe("layout", () => {
 // 01-sign-in-screens replaces it. The new pages are tested in sign-up/gate.test.tsx.
 describe("sign-up and account pages keep the page frame", () => {
   for (const lang of langs) {
-    it(`AC-14-23: sign-up and account have the switch and no logo in ${lang}`, async () => {
+    it(`AC-01-32: sign-up and account have the switch and no logo in ${lang}`, async () => {
       for (const Page of [SignUp, Account]) {
         const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ lang }) } as never));
         expect(html).toContain(`aria-label="${messages[lang].language.label}"`);

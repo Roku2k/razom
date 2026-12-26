@@ -12,6 +12,8 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+vi.mock("next/server", () => ({ connection: async () => {} }));
+
 import { setClock } from "./clock";
 import { authenticate, handleLogout } from "./index";
 import { currentSession } from "./page-session";

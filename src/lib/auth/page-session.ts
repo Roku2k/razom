@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { SESSION_COOKIE } from "./cookie";
 import type { AuthDeps } from "./deps";
 import { authenticateToken, type AuthResult } from "./session";
@@ -8,6 +9,7 @@ import { authenticateToken, type AuthResult } from "./session";
  * current request, so it can only be called while rendering for a request.
  */
 export async function currentSession(deps?: AuthDeps): Promise<AuthResult> {
+  await connection();
   const token = (await cookies()).get(SESSION_COOKIE)?.value ?? null;
   return authenticateToken(token, deps);
 }

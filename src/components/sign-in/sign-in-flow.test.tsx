@@ -403,6 +403,16 @@ describe("AC-01-39: the answers of /verify", () => {
     expect(document.querySelectorAll(".border-danger")).toHaveLength(0);
   });
 
+  it("AC-01-39: after INVALID_CODE a click on the field keeps all 4 digits selected, then one digit replaces them", async () => {
+    const { t } = await submit("en", wrongCode(3));
+    const code = field(t.codeLabel);
+    await user.click(code);
+    expect([code.selectionStart, code.selectionEnd]).toEqual([0, 4]);
+    await user.keyboard("7");
+    expect(code.value).toBe("7");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("AC-01-39: after INVALID_CODE pasting 1234 leaves 1234 and removes the error", async () => {
     const { t } = await submit("en", wrongCode(2));
     await user.paste("1234");
@@ -817,6 +827,16 @@ describe("AC-01-49: language, address and logs", () => {
       expect(fetchMock.calls.at(-1)?.headers["Accept-Language"]).toBe(lang);
     }
   });
+
+  for (const lang of ["uk", "en"] as const) {
+    it(`AC-01-49: /logout is called with Accept-Language ${lang}`, async () => {
+      setRoutes({ logout: [{ status: 204 }] });
+      render(<SignOutButton lang={lang} />);
+      await user.click(button(text(lang).account.signOut));
+      await flush();
+      expect(fetchMock.calls[0].headers["Accept-Language"]).toBe(lang);
+    });
+  }
 
   it("AC-01-49: the address does not change during a full sign-in, and nothing private is logged", async () => {
     const spies = (["log", "info", "warn", "error"] as const).map((m) =>
