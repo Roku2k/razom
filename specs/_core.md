@@ -60,7 +60,8 @@ so they can meet new people offline.
   An arrived member cannot leave, and nobody can leave once the breakfast has started.
 - **Payment:** everyone pays for their own order at the venue.
 - **Privacy:** member names are not shown when leaving a group; only when reporting.
-- **Languages:** Ukrainian and English.
+- **Languages:** Ukrainian and English. New users see Ukrainian until they switch. Every text a
+  user can see comes from the message files in both languages, never from the code (spec 14).
 
 ## 5. Main entities
 
