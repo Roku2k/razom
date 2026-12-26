@@ -11,7 +11,7 @@ info:
     - Field names use camelCase.
     - All dates and times use ISO 8601 in UTC (e.g. `2026-12-06T09:00:00Z`). The app shows them in Kyiv time.
     - All durations are in seconds (`expiresIn`, `resendAfter`, `retryAfter`).
-    - The app sends `Accept-Language: uk` or `en`. Text from the server (interest names, error messages) is returned in that language.
+    - The app always sets `Accept-Language` to exactly `uk` or `en`, the language of the current page. Anything else counts as `uk`. Text from the server (interest names, error messages) is returned in that language.
     - Authenticated requests send `Authorization: Bearer <accessToken>`.
     - The server checks the user's status on every request. A removed user gets `403 ACCOUNT_REMOVED` even if their token is still valid.
     - Every error uses the same shape (see `Error`). `code` is stable and meant for app logic; `message` is readable text.
@@ -86,7 +86,7 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
           description: |
-            `INVALID_PHONE`: the phone number is not in a valid format.
+            `INVALID_PHONE`: the phone number is not in a valid format, or Telegram refused it.
             `INVALID_EMAIL`: the email address is not in a valid format.
             `VALIDATION_ERROR`: both or neither of `phone` and `email` were sent.
         '422':

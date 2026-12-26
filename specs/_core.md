@@ -64,13 +64,14 @@ so they can meet new people offline.
 - **Privacy:** member names are not shown when leaving a group; only when reporting.
 - **Languages:** Ukrainian and English. New users see Ukrainian until they switch. Every text a
   user can see comes from the message files in both languages, never from the code (spec 14).
+  One exception: the sign-in message in Telegram, which Telegram writes itself (spec 01).
 
 ## 5. Main entities
 
 | Entity | Key fields |
 |--------|-----------|
 | User | id, signInMethod (telegram / email), phone (null for email accounts), email, age, gender, interests, photo, language, pausedUntil, removed |
-| SignInCode | id, method, address, codeHash, status (sending / sent / failed), wrongAttempts, createdAt, usedAt |
+| SignInCode | id, method, address, codeHash, ipHash, status (sending / sent / failed), wrongAttempts, createdAt, usedAt |
 | Session | tokenHash, userId, createdAt, expiresAt |
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
 | Breakfast | id, venueId, startsAt (Europe/Kyiv), status (planned / cancelled / held / not held) |

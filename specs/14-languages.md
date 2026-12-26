@@ -185,7 +185,7 @@ No database changes. The only stored data is the `razom_lang` cookie.
 ## 7. Out of scope
 - The language in the user's profile and in settings (F-02, F-15). Once a user signs in, the
   profile spec decides how the two work together.
-- Emails and server messages in both languages.
+- Emails and server messages in both languages. Spec 01 defines how the server learns the language.
 - The real sign-up page (RAZ-18).
 - A dark mode.
 

@@ -21,14 +21,16 @@ This spec has no screens; they come in RAZ-18.
 - **Address:** the phone number or the email address that a code is sent to.
 - **Flow:** `telegram` (phone) or `email`.
 - **Phone:** must match `^\+[1-9]\d{7,14}$`. The server does not repair other formats.
-- **Email:** spaces around it are removed and it becomes lower case. Then it must match
+- **Email:** whitespace around it is removed and it becomes lower case. Then it must match
   `^[^\s@]+@[^\s@]+\.[^\s@]+$` and have at most 254 characters.
-- **Request language:** `en` if the `Accept-Language` header starts with `en` (any case),
-  otherwise `uk`.
+- **Request language:** `en` only if the `Accept-Language` header is exactly `en`, otherwise `uk`.
+  The app always sets this header itself, to `uk` or `en`, the language of the page the person is
+  on. A browser's own header, such as `en-US,en;q=0.9`, therefore gives `uk`. This follows
+  spec 14: the browser's language setting is not used.
 
 | Environment variable | Used for |
 |---|---|
-| `AUTH_SECRET` | key for hashing codes and network addresses; at least 32 characters |
+| `AUTH_SECRET` | key for hashing codes and network addresses. Shorter than 32 characters counts as missing everywhere in this spec |
 | `TELEGRAM_GATEWAY_TOKEN` | Telegram Gateway |
 | `RESEND_API_KEY` | Resend |
 | `EMAIL_FROM` | sender of emails; if missing, `Razom <onboarding@resend.dev>` |
@@ -50,10 +52,11 @@ Checks, in this order. The first one that fails gives the answer.
 | 2 | Phone or email has a wrong format | 400 `INVALID_PHONE` / `INVALID_EMAIL` |
 | 3 | Database, `AUTH_SECRET` or the key of this flow's service is missing | 503 `SERVICE_UNAVAILABLE` |
 | 4 | A limit from section 5 is reached | 429 `TOO_MANY_REQUESTS` with `retryAfter` |
-| 5 | Telegram says the number has no Telegram | 422 `NO_TELEGRAM` |
+| 5 | Telegram says the number has no Telegram, or is invalid | 422 `NO_TELEGRAM`, or 400 `INVALID_PHONE` |
 | 6 | The code could not be sent for another reason, or no answer within 10 seconds | 503 `SERVICE_UNAVAILABLE` |
 | 7 | Sent | 200 `{"expiresIn": 120, "resendAfter": 60}` |
 
+- Unknown extra fields in the body are ignored. The `Content-Type` header is not checked.
 - The code is 4 random digits from a cryptographic random source, `0000` to `9999`.
 - The answer never says whether an account exists for the address.
 - A removed user gets a code like anyone else and learns about the removal in 4.2.
@@ -74,11 +77,13 @@ Checks, in this order. The first one that fails gives the answer.
 | 9 | Correct code | 200 with `accessToken`, `expiresIn` 2592000, `isNewUser`, `profileComplete` |
 
 - Rows 1 to 5 never count as an attempt.
+- A removed user who enters a wrong code gets `INVALID_CODE`, like anyone else.
 - If there is no account for this flow and address, a correct code creates it and `isNewUser` is
   `true`. Otherwise it is `false`, even if the profile was never finished.
 - `profileComplete` is always `false` for now. The profile spec (RAZ-20) replaces this.
 - Marking the code as used, creating the account and creating the session happen in one database
-  transaction.
+  transaction. If the account was created by another request in the meantime, the existing one is
+  used and the answer is still 200.
 - After a 200, and only then, the feature calls
   `logEvent({ name: "code_verified", userId })` (spec 13).
 
@@ -89,8 +94,10 @@ is missing or fails → 503 `SERVICE_UNAVAILABLE`.
 
 ### 4.4 Checking who is signed in
 A function in `src/lib/auth/` for all later endpoints. It reads `Authorization: Bearer <token>`
-and gives the user, `UNAUTHORIZED` (401) or `ACCOUNT_REMOVED` (403). It reads the user from the
-database every time, so a removal works at once.
+and gives the account, `UNAUTHORIZED` (401) or `ACCOUNT_REMOVED` (403). It reads the account from
+the database every time, so a removal works at once; the sessions themselves are kept. The header
+must be the word `Bearer` (any case), one space and a token of 43 base64url characters. Anything
+else is `UNAUTHORIZED`.
 
 ## 5. Limits for sending codes
 FR-01.3 gives the 60 seconds. The other limits are new: without them, somebody could keep asking
@@ -103,12 +110,18 @@ for codes and guessing, 5 tries at a time.
 | 10 in 24 hours | flow and address | sent, or being sent |
 | 30 in 1 hour | network address (IP) | all, also failed ones |
 
-- `retryAfter` is the number of whole seconds, rounded up, until all reached limits allow a code.
-- The IP is the first value of `x-forwarded-for`. Without that header the IP limit is skipped.
+- All windows are rolling: a code counts until it is exactly 60 seconds, 1 hour or 24 hours old. A
+  successful sign-in resets nothing.
+- For one reached limit of N codes, the wait lasts until the N-th newest counted code leaves the
+  window. `retryAfter` is the longest wait of all reached limits, in whole seconds, rounded up.
+- Requests that are refused with 400, 429 or because a setting is missing save no row and count
+  nowhere.
+- The IP is the first value of `x-forwarded-for`, without whitespace. Vercel sets this header
+  itself, so a visitor cannot fake it. Without the header the IP limit is skipped.
 - Two requests for the same address at the same moment send at most one code. The code row is
   saved before sending, under a database lock for that address.
-- A failed code (`NO_TELEGRAM` or 503) starts no waiting time, and the previous code keeps
-  working. A new **sent** code replaces the previous one.
+- A failed code (`NO_TELEGRAM`, `INVALID_PHONE` from Telegram, or 503 after sending was tried) gets
+  the status `failed`. It starts no waiting time, and the previous code keeps working. A new **sent** code replaces the previous one.
 
 ## 6. Sending
 Both use `fetch` with a 10-second limit and no retry.
@@ -131,7 +144,8 @@ JSON body `from`, `to`, `subject`, `text`. No HTML. Sent = status 2xx.
 
 **Logs:** a failed send logs `Telegram send failed: <error>` or `Email send failed: <status>`.
 The Telegram error is logged only if it matches `^[A-Z0-9_]{1,64}$`, otherwise `UNKNOWN`. With no
-answer in time, both say `TIMEOUT`. Any other failure logs `Sign-in failed`. No log line ever has
+answer in time, both say `TIMEOUT`. Any other failure logs `Sign-in failed`. The two lines of
+spec 13 are also allowed. No log line ever has
 an address, code, token, IP, key or the text of an exception.
 
 ## 7. Data
@@ -200,12 +214,13 @@ New keys in both message files.
 | `codeEmail.subject` | Ваш код для Razom: {code} | Your Razom code: {code} |
 | `codeEmail.text` | Ваш код для входу в Razom: {code}. Він дійсний 2 хвилини. Якщо ви не запитували код, просто проігноруйте цей лист. | Your code to sign in to Razom is {code}. It is valid for 2 minutes. If you didn't request it, you can ignore this email. |
 
-`{code}` is passed as text, so `0042` keeps its zeros. Telegram writes its own message text.
+`{code}` is passed as text, so `0042` keeps its zeros. Telegram writes its own message
+text in the language of the person's Telegram; `_core.md` allows this exception.
 
 ## 9. Acceptance criteria
 "Test" = automated, with PGlite and all migrations applied, fake Telegram and Resend answers and
 a fake clock. `@electric-sql/pglite` is a new development dependency. The time comes from one
-clock that tests can set, also inside SQL, instead of `now()`.
+clock in the app that tests can set. SQL gets it as a value and never uses `now()` in these rules.
 
 **Sending**
 - AC-01-1 (test): Given a valid phone, when a code is requested, then Telegram gets one request
@@ -213,7 +228,7 @@ clock that tests can set, also inside SQL, instead of `now()`.
   `resendAfter` 60.
 - AC-01-2 (test): Given ` Name@Example.COM `, when a code is requested, then Resend gets one
   request to `name@example.com` with the subject and text of section 8, in English for
-  `Accept-Language: en-GB` and in Ukrainian for `uk`, `fr` and no header.
+  `Accept-Language: en` and in Ukrainian for `uk`, `en-US,en;q=0.9` and no header.
 - AC-01-3 (test): Each case of rows 1 and 2 in 4.1 gives its answer, and nothing is sent or saved.
 - AC-01-4 (test): Given the database, `AUTH_SECRET` (missing or shorter than 32 characters) or the
   flow's key is missing, then the answer is 503 and nothing is sent. The key of the other flow
@@ -221,14 +236,17 @@ clock that tests can set, also inside SQL, instead of `now()`.
 - AC-01-5 (test): Each Telegram error in section 6 gives the answer in its table. A Resend status
   of 403, and no answer for 10 seconds from either service, give 503.
 - AC-01-6 (test): Given a code was sent, when a new one is requested after 59 seconds, then the
-  answer is 429 with `retryAfter` 1. After 60 seconds it is sent.
-- AC-01-7 (test): The 6th code within 1 hour and the 11th within 24 hours for one address give 429
-  with the right `retryAfter`. Another address is not affected.
+  answer is 429 with `retryAfter` 1, and also after 59.5 seconds. After 60 seconds it is sent.
+- AC-01-7 (test): Given codes sent at 0, 600, 1200, 1800 and 2400 seconds, when a 6th is requested
+  at 2401 seconds, then the answer is 429 with `retryAfter` 1199, the longer of the two reached
+  limits. At 3600 seconds it is sent. Given 10 codes sent one every 2 hours from 0, when an 11th is
+  requested 1 hour after the 10th, then `retryAfter` is 18000. Another address is not affected.
 - AC-01-8 (test): The 31st request within 1 hour from one IP gives 429, for any addresses.
 - AC-01-9 (test): Given sending failed, when a new code is requested at once, then it is sent. The
   code sent before the failure still works until it expires.
-- AC-01-10 (test): Given two requests for the same address start together, then exactly one is
-  sent and the other gives 429.
+- AC-01-10 (test): Given two requests for the same address, the second one starting while the
+  fake service has not yet answered the first, then only the first is sent and the second gives
+  429 with `retryAfter` 60.
 
 **Checking**
 - AC-01-11 (test): Given a new address and the correct code, then an account and a session are
@@ -242,9 +260,9 @@ clock that tests can set, also inside SQL, instead of `now()`.
   the correct code of the other flow or another address.
 - AC-01-15 (test): Given a new code was sent, then the previous code gives `INVALID_CODE` (the
   test uses two different codes).
-- AC-01-16 (test): Given the same correct code is sent twice at the same moment, then one answer
+- AC-01-16 (test): Given the same correct code is sent twice with `Promise.all`, then one answer
   is 200, the other is 410, and there is one account and one session.
-- AC-01-17 (test): Given 10 wrong codes are sent at the same moment, then exactly 4 answers are
+- AC-01-17 (test): Given 10 wrong codes are sent with `Promise.all`, then exactly 4 answers are
   `INVALID_CODE` and 6 are `TOO_MANY_ATTEMPTS`.
 - AC-01-18 (test): Given a removed user and the correct code, then the answer is 403, no session
   is created and the code cannot be used again.
@@ -254,15 +272,16 @@ clock that tests can set, also inside SQL, instead of `now()`.
   none. If saving the event fails, the answer is still 200.
 
 **Sessions**
-- AC-01-21 (test): The function of 4.4 gives the user for a valid token; `UNAUTHORIZED` for a
-  missing, unknown or malformed one and one older than 30 days; and `ACCOUNT_REMOVED` once
+- AC-01-21 (test): The function of 4.4 gives the user for a valid token; `UNAUTHORIZED` for no
+  header, `Bearer` without a token, a token without `Bearer`, two spaces, 42 characters, an
+  unknown token and a session exactly 30 days old; and `ACCOUNT_REMOVED` once
   `removed_at` is set.
 - AC-01-22 (test): Given a user signed in on two devices, when one signs out, then the answer is
   204, that token stops working and the other one still works. Signing out again gives 401.
 
 **Safety**
-- AC-01-23 (test): After a complete sign-in, no column of any table contains the code, the token
-  or the IP as readable text.
+- AC-01-23 (test): After a complete sign-in with a fixed code, token and IP, no column of the
+  three tables equals the code, and no column contains the token or the IP.
 - AC-01-24 (test): In all failure tests above, the log has only lines allowed by section 6.
 - AC-01-25 (test): Every response has `Cache-Control: no-store`, and every error has the text of
   section 8 in the request language.
@@ -275,7 +294,7 @@ clock that tests can set, also inside SQL, instead of `now()`.
 **Whole system**
 - AC-01-28 (manual): After the merge, Neon shows the three new empty tables and `/api/health` on
   dev still shows `{"database":"ok"}`.
-- AC-01-29 (manual, together with the screens in RAZ-18): Valerii gets a real code on his own
+- AC-01-29 (manual, checked when the screens of RAZ-18 are on dev): Valerii gets a real code on his own
   Telegram number and on his own email address and signs in with each.
 
 ## 10. Edge cases
@@ -283,17 +302,20 @@ clock that tests can set, also inside SQL, instead of `now()`.
   code that doesn't work, sees "Something went wrong" and can request a new one at once. Accepted.
 - EC-01-2: The server stops while sending → the row stays `sending`. It counts for the limits, so
   the person waits 60 seconds. Covered by section 5, no extra test.
-- EC-01-3: One person uses both flows → two separate accounts (FR-01.1). AC-01-14 covers that the
+- EC-01-3: One person uses both flows → two separate accounts (FR-01.1), even if the
+  notification email of one is the sign-in email of the other. AC-01-14 covers that the
   codes are separate.
 - EC-01-4: Somebody requests codes for another person's address → the owner gets at most 10
   messages a day and may have to wait before signing in. Accepted for the MVP.
+- EC-01-6: A phone number gets a new owner → the new owner can sign in to the old account.
+  Accepted for the MVP.
 - EC-01-5: Many people share one IP, for example a mobile network → the 30-per-hour limit could
   stop some of them. Checked after launch.
 
 ## 11. States
 | Code status | Entered when | Leaves when |
 |---|---|---|
-| `sending` | a request passed the limits | the service answers or 10 seconds pass |
+| `sending` | a request passed the limits | the service answers or 10 seconds pass; if the server stops in between, it stays until it is deleted after 24 hours |
 | `sent` | the service accepted it | never; it is deleted after 24 hours |
 | `failed` | the service refused it or didn't answer | never; it is deleted after 24 hours |
 
@@ -305,6 +327,6 @@ clock that tests can set, also inside SQL, instead of `now()`.
 - Keys for production, a domain for emails and Telegram credit. All are needed before launch.
 
 ## 13. Success metrics
-- Primary: AC-01-29 passes in both flows.
+- Primary: AC-01-28 passes after the merge, and AC-01-29 in both flows once RAZ-18 is on dev.
 - After launch: at least 90% of sent codes lead to a sign-in.
 - Guardrail: the existing pages and `/api/health` work as before, also where no database is set.
