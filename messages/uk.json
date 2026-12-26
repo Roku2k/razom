@@ -6,9 +6,40 @@
     "logoAlt": "Razom",
     "continue": "Продовжити"
   },
-  "signUp": {
-    "soonTitle": "Реєстрація скоро відкриється",
-    "soonText": "Ми ще готуємо цю сторінку."
+  "signIn": {
+    "tabTitle": "Вхід у Razom",
+    "back": "Назад",
+    "phoneTitle": "Вхід через Telegram",
+    "phoneText": "Ми надішлемо код у ваш Telegram. Пароль не потрібен.",
+    "phoneLabel": "Номер телефону",
+    "emailTitle": "Вхід через пошту",
+    "emailText": "Ми надішлемо код на вашу пошту. Пароль не потрібен.",
+    "emailLabel": "Електронна пошта",
+    "emailPlaceholder": "name@example.com",
+    "send": "Надіслати код",
+    "sending": "Надсилаємо…",
+    "toEmail": "Немає Telegram? Увійти через пошту",
+    "toPhone": "Є Telegram? Увійти за номером",
+    "noTelegramTitle": "Цей номер не зареєстрований у Telegram.",
+    "noTelegramText": "Перевірте номер або отримайте код на пошту.",
+    "toEmailShort": "Увійти через пошту",
+    "codeTitle": "Введіть код",
+    "codeTextTelegram": "Ми надіслали його в Telegram на номер {address}. Код діє 2 хвилини.",
+    "codeTextEmail": "Ми надіслали його на {address}. Код діє 2 хвилини.",
+    "codeLabel": "Код із 4 цифр",
+    "continue": "Продовжити",
+    "checking": "Перевіряємо…",
+    "wait": "Новий код можна запросити через {time}",
+    "resend": "Надіслати новий код",
+    "resent": "Новий код надіслано.",
+    "wrongCode": "Неправильний код. Залишилося спроб: {count}.",
+    "changePhone": "Змінити номер",
+    "changeEmail": "Змінити пошту"
+  },
+  "account": {
+    "title": "Ви увійшли",
+    "text": "Профіль скоро з'явиться.",
+    "signOut": "Вийти"
   },
   "language": {
     "label": "Мова",

@@ -1,6 +1,7 @@
 import { and, eq, gt } from "drizzle-orm";
 import { sessions, users } from "@/db/schema";
 import { now } from "./clock";
+import { clearedSessionCookie, readSessionCookie } from "./cookie";
 import { hashToken } from "./crypto";
 import { resolveDeps, requireDb, type AuthDeps } from "./deps";
 import {
@@ -12,6 +13,7 @@ import {
 } from "./http";
 
 const HEADER = /^bearer ([A-Za-z0-9_-]{43})$/i;
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 export type SignedInUser = typeof users.$inferSelect;
 
@@ -28,12 +30,29 @@ export async function authenticate(
   rawDeps?: AuthDeps,
   options: { allowRemoved?: boolean } = {},
 ): Promise<AuthResult> {
+  // The header wins if the request has one, right or wrong. Only without it the cookie is used.
+  const header = request.headers.get("authorization");
+  let token: string | null;
+  if (header !== null) {
+    token = HEADER.exec(header)?.[1] ?? null;
+  } else {
+    const fromCookie = readSessionCookie(request.headers.get("cookie"));
+    token = fromCookie !== null && TOKEN.test(fromCookie) ? fromCookie : null;
+  }
+  return authenticateToken(token, rawDeps, options);
+}
+
+/** Who owns this token (43 base64url characters), or `UNAUTHORIZED` for null. */
+export async function authenticateToken(
+  token: string | null,
+  rawDeps?: AuthDeps,
+  options: { allowRemoved?: boolean } = {},
+): Promise<AuthResult> {
   const deps = resolveDeps(rawDeps);
-  const match = HEADER.exec(request.headers.get("authorization") ?? "");
-  if (!match) return { ok: false, error: "UNAUTHORIZED" };
+  if (token === null || !TOKEN.test(token)) return { ok: false, error: "UNAUTHORIZED" };
   try {
     const db = requireDb(deps);
-    const tokenHash = hashToken(match[1]);
+    const tokenHash = hashToken(token);
     const [row] = await db
       .select({ user: users })
       .from(sessions)
@@ -54,10 +73,17 @@ export async function handleLogout(request: Request, rawDeps?: AuthDeps): Promis
   const deps = resolveDeps(rawDeps);
   const locale = requestLanguage(request);
   const result = await authenticate(request, deps, { allowRemoved: true });
-  if (!result.ok) return failureResponse(new ApiError(result.error), locale, deps.log);
+  if (!result.ok) {
+    const response = failureResponse(new ApiError(result.error), locale, deps.log);
+    // The cookie goes with 401, but stays with 503.
+    if (result.error === "UNAUTHORIZED") response.headers.append("Set-Cookie", clearedSessionCookie());
+    return response;
+  }
   try {
     await requireDb(deps).delete(sessions).where(eq(sessions.tokenHash, result.tokenHash));
-    return noContent();
+    const response = noContent();
+    response.headers.append("Set-Cookie", clearedSessionCookie());
+    return response;
   } catch (error) {
     return failureResponse(error, locale, deps.log);
   }
