@@ -32,6 +32,7 @@ so they can meet new people offline.
 | **First-timer** | A user with no attended breakfasts and no no-shows. |
 | **Pause** | A period when a user cannot join breakfasts. |
 | **Report** | A complaint one user files about another member of their group. |
+| **Event** | A record that one funnel step happened, for example "joined" or "held". Used only for measuring (spec 13). |
 
 ## 3. Roles
 
@@ -74,6 +75,7 @@ so they can meet new people offline.
 | CheckInCode | breakfastId, code, holderUserId (null if every member left), createdAt, revokedAt (set when a handover replaces it) |
 | Venue | id, name, address |
 | Report | id, breakfastId, reporterId, reportedId, reason, createdAt |
+| Event | id, name, userId, breakfastId, rating, occurredAt |
 
 ## 6. Out of scope for MVP
 Air-raid alert rules, payment screen, venue partnerships, native apps.
