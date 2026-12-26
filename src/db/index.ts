@@ -17,6 +17,11 @@ export function getDb() {
     const url = process.env.DATABASE_URL?.trim();
     if (!url) throw new Error("DATABASE_URL is not set");
     pool = new Pool({ connectionString: url, connectionTimeoutMillis: 5000 });
+    // Neon closes idle connections when it sleeps. Without a listener the
+    // pool's "error" event would crash the process. Log a fixed message only.
+    pool.on("error", () => {
+      console.error("Database pool error");
+    });
   }
   return drizzle(pool);
 }

@@ -53,12 +53,26 @@ describe("migration step", () => {
     expect(out).not.toContain(url);
   });
 
-  it("EC-01-4: skip case prints Migrations skipped and succeeds", async () => {
+  it("Section 4: skip case prints Migrations skipped and succeeds", async () => {
     const log = vi.fn();
     const apply = vi.fn();
     expect(await runMigrationStep({ env: {}, apply, log })).toBe(0);
     expect(log).toHaveBeenCalledWith("Migrations skipped");
     expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("EC-01-4: run case with nothing pending succeeds and logs success", async () => {
+    const url = "postgres://user:secret@host/db";
+    const log = vi.fn();
+    const apply = vi.fn().mockResolvedValue(undefined);
+    const code = await runMigrationStep({
+      env: { ...RUN, DATABASE_URL_UNPOOLED: url },
+      apply,
+      log,
+    });
+    expect(code).toBe(0);
+    expect(apply).toHaveBeenCalledWith(url);
+    expect(log).toHaveBeenCalledWith("Migrations applied");
   });
 
   it("AC-01-10: build script runs migration after next build, only on success", () => {
