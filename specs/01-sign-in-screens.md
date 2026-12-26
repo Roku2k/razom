@@ -52,7 +52,7 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
   sign-in or sign-out; it opens nothing.
 - After a correct code the app opens `/<lang>/account`, for new and returning people. The profile
   screens (RAZ-21) replace this page.
-- **Sign out** calls `/logout`. With 204 or 401 it opens `/<lang>`. Otherwise it shows
+- **Sign out** calls `/logout`; while it runs, the button cannot be pressed. With 204 or 401 it opens `/<lang>`. Otherwise it shows
   `errors.SERVICE_UNAVAILABLE` above the button.
 - Both pages use the page frame of spec 14 with the language switch, and have their own tab title:
   `signIn.tabTitle` and `account.title`, also in the 503 case.
@@ -85,8 +85,10 @@ The address in the browser stays the same for all steps. The look is in the pict
 | `380` and 9 digits | `+` in front | `380501234567` → `+380501234567` |
 | starts with `00` | `+` instead of `00` | `00447700900123` → `+447700900123` |
 
+- If no line fits, the number stays as it is. Only one line is ever used.
 - Then the app checks the format of spec 01, section 3. A number that starts with `+380` must also
-  have exactly 9 digits after it. A wrong or empty value shows `errors.INVALID_PHONE` or
+  have exactly 9 digits after it. So `+0044…` and `+380` with 8 or 10 digits show
+  `errors.INVALID_PHONE`. A wrong or empty value shows `errors.INVALID_PHONE` or
   `errors.INVALID_EMAIL` under the field, and nothing is requested.
 - While the request runs, the button shows `signIn.sending` and cannot be pressed.
 
@@ -121,6 +123,8 @@ The address in the browser stays the same for all steps. The look is in the pict
   the countdown starts again, and `signIn.resent` is shown until the person types. With 429 the
   countdown starts from `retryAfter`. Any other answer shows its text (`errors.*`, also for
   `NO_TELEGRAM`) in the place of the code error, and changes nothing else.
+- Nothing changes by itself when the code is 2 minutes old: the field stays usable, **Continue**
+  sends, and the answer is `CODE_EXPIRED`.
 - The back button and the bottom link `signIn.changePhone` or `signIn.changeEmail` do the same:
   they return to 5.1 with the value still in the field.
 
@@ -144,8 +148,8 @@ The language switch reloads it too.
   there if it has ended. A locked field is still locked and shows the text of its error again. Other
   errors are gone.
 - An abandoned flow stays in this tab's `sessionStorage` until the tab is closed. Accepted.
-- When the page opens, it continues from there. If the last code was sent more than 10 minutes
-  ago, it opens the step where that code was requested, phone or email, with the values filled in. Between 2 and 10 minutes the code itself has expired, but
+- When the page opens, it opens the saved step, also when the last code belongs to the other flow. If the last code was sent more than 10 minutes
+  ago and the saved step is the code step, it opens the step where that code was requested, phone or email, with the values filled in. Between 2 and 10 minutes the code itself has expired, but
   the person sees where they were and can ask for a new one.
 - Everything is deleted after a successful sign-in.
 - If `sessionStorage` cannot be used, everything else still works.
@@ -254,8 +258,10 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
   language. During a full sign-in the page address does not change until the account page opens,
   and no call of `console.log`, `info`, `warn` or `error` contains the phone, email, code or token.
 - AC-01-50 (test): `globals.css` has the three new colors with these values.
-- AC-01-46 (manual): At 360 and 390 px wide, in both languages, every step has the texts, icon,
-  order and colors of the picture, no sideways scrolling, and buttons and links at least 44 px high.
+- AC-01-46 (manual): At 360 and 390 px wide, in both languages, each step is checked for:
+  (a) the same elements in the same order as in the picture, (b) the right icon, (c) the yellow card
+  and the red boxes in the colors of section 6, (d) no sideways scrolling, (e) buttons and links at
+  least 44 px high.
 - AC-01-47 (manual, together with AC-01-29): Valerii signs in on dev with a real code from
   Telegram and one by email, closes the browser, comes back still signed in, and signs out.
 
