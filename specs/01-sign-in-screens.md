@@ -17,7 +17,7 @@ signed in for 30 days and sign out.
 - US-01-4: As a new person, I want to get in with my phone number and a code.
 - US-01-5: As a person without Telegram, I want to switch to email at any point.
 - US-01-6: As a person who mistyped the number, I want to go back and correct it.
-- US-01-7: As a returning user, I want to stay signed in.
+- US-01-7: As a person who signed in before, I want to stay signed in.
 
 ## 3. Staying signed in
 The browser keeps the token in a cookie that page scripts cannot read. This changes the API of
@@ -37,17 +37,22 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
 | `/<lang>/sign-up` | everyone | the steps of section 5; replaces the "coming soon" page |
 | `/<lang>/account` | signed in | `account.title` as the `h1`, `account.text` and the button `account.signOut` |
 
-- A signed-in person who opens `/<lang>/sign-up` is sent to `/<lang>/account`. A person who is not
-  signed in, or was removed, and opens `/<lang>/account` is sent to `/<lang>/sign-up`. The server
-  decides this before showing the page.
-- If the server cannot check (503), `/sign-up` shows the first step, and `/account` shows
-  `errors.SERVICE_UNAVAILABLE` instead of its title, text and button.
+- **Who sees what:** the server decides before showing the page, with the function of 01-sign-in.md 4.4:
+
+| The function gives | `/sign-up` | `/account` |
+|---|---|---|
+| the account | sends to `/<lang>/account` | shows the page |
+| `UNAUTHORIZED` or `ACCOUNT_REMOVED` | shows the steps | sends to `/<lang>/sign-up` |
+| `SERVICE_UNAVAILABLE` | shows the steps | shows `errors.SERVICE_UNAVAILABLE` instead of the title, text and button |
+
+- A removed person can therefore never be sent back and forth. The old cookie stays until the next
+  sign-in or sign-out; it opens nothing.
 - After a correct code the app opens `/<lang>/account`, for new and returning people. The profile
   screens (RAZ-21) replace this page.
 - **Sign out** calls `/logout`. With 204 or 401 it opens `/<lang>`. Otherwise it shows
   `errors.SERVICE_UNAVAILABLE` above the button.
 - Both pages use the page frame of spec 14 with the language switch, and have their own tab title:
-  `signIn.tabTitle` and `account.title`.
+  `signIn.tabTitle` and `account.title`, also in the 503 case.
 
 ## 5. Steps on `/<lang>/sign-up`
 The address in the browser stays the same for all steps. The look is in the picture.
@@ -55,11 +60,12 @@ The address in the browser stays the same for all steps. The look is in the pict
 ### 5.1 Phone (first step) and email
 - Back button (`signIn.back`) → the home page.
 - The bottom link switches between phone and email. What was typed in the other one is kept.
-- The phone field starts with `+380 `. The keyboard is the phone keyboard; for email, the email
+- The phone field starts with `+380 ` and shows what the person types; the app adds no spaces. The keyboard is the phone keyboard; for email, the email
   keyboard. The browser may fill both in (`autocomplete` `tel` and `email`).
-- **Send code** first cleans the value:
-  1. remove spaces, `-`, `(` and `)`;
-  2. for a phone, use the first line of this table that fits, once:
+- **Send code**, or the Enter key, first cleans the value. An email only loses the whitespace around
+  it and becomes lower case. In a phone number:
+  1. all whitespace, `-`, `(` and `)` are removed;
+  2. then the first line of this table that fits is used, once:
 
 | The value | Becomes | Example |
 |---|---|---|
@@ -80,32 +86,37 @@ The address in the browser stays the same for all steps. The look is in the pict
 | 200 | the code step |
 | 400 | the error's text under the field: `INVALID_PHONE`, `INVALID_EMAIL` or `VALIDATION_ERROR` |
 | 422 `NO_TELEGRAM` | the yellow card: `signIn.noTelegramTitle`, `signIn.noTelegramText` and the button `signIn.toEmailShort`, which switches to email |
-| 429 `TOO_MANY_REQUESTS` | `signIn.wait` with a countdown from `retryAfter` under the field; **Send code** cannot be pressed until it ends |
+| 429 `TOO_MANY_REQUESTS` | `signIn.wait` with a countdown from `retryAfter` under the field; **Send code** cannot be pressed until it ends or the value is edited |
 | anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` under the field |
 
-- Editing the value removes the error, the card and the countdown.
+- Editing the value or switching the flow removes the error, the card and the countdown. If a limit
+  for the whole network is still on, the next press simply gets 429 again.
 - If the person asks for a code for the same phone or email as the last sent code, and its waiting
   time is not over, the app returns to the code step without a new request.
 
 ### 5.2 Code
-- Text: `signIn.codeTextTelegram` or `signIn.codeTextEmail` with the phone or email. A number with
+- Heading `signIn.codeTitle`, with the Telegram or the envelope icon of the flow.
+- Text: `signIn.codeTextTelegram` or `signIn.codeTextEmail` with the cleaned phone or email. A number with
   `+380` is shown as `+380 50 123 45 67`, others as they are. It never breaks over two lines.
 - One text field that looks like four boxes. It accepts only digits, at most 4, and has a number
   keyboard and `autocomplete="one-time-code"`. A pasted text such as `48 17` becomes `4817`.
-- **Continue** can be pressed when there are 4 digits. The code is not sent by itself, because
-  attempts are limited. While the request runs, the button shows `signIn.checking`.
+- **Continue**, or the Enter key, works when there are 4 digits. The code is not sent by itself, because
+  attempts are limited. While the request runs, the button shows
+  `signIn.checking`, the field cannot be changed and a second press sends nothing.
 - Under the boxes: `signIn.wait` with a countdown from `resendAfter` seconds after the code was
-  sent. When it ends, the link `signIn.resend` appears instead.
+  sent. When it ends, the link `signIn.resend` appears instead, also under an error. In picture 4 the
+  countdown has already ended.
 - **Send a new code** requests a code for the same phone or email. With 200 the field is emptied,
   the countdown starts again, and `signIn.resent` is shown until the person types. With 429 the
-  countdown starts from `retryAfter`. Other answers show their text as an error.
+  countdown starts from `retryAfter`. Any other answer shows its text (`errors.*`, also for
+  `NO_TELEGRAM`) in the place of the code error, and changes nothing else.
 - The back button and the bottom link `signIn.changePhone` or `signIn.changeEmail` do the same:
   they return to 5.1 with the value still in the field.
 
 | Answer of `/verify` | What the person sees |
 |---|---|
 | 200 | the account page |
-| 400 `INVALID_CODE` | `signIn.wrongCode` with `attemptsLeft`, red boxes. The digits stay; the next typed digit replaces them all and removes the error |
+| 400 `INVALID_CODE` | `signIn.wrongCode` with `attemptsLeft`, red boxes. The digits stay, all selected, with the focus in the field. The first change removes the error and the red color: a typed or pasted digit replaces them all, Backspace deletes them all. Tapping the boxes changes nothing |
 | 410 `CODE_EXPIRED`, 429 `TOO_MANY_ATTEMPTS`, 403 `ACCOUNT_REMOVED` | the error's text. The field is emptied, and the field and **Continue** cannot be used until a new code is sent |
 | anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE`. The digits stay, and the person can press **Continue** again |
 
@@ -114,16 +125,17 @@ Many people leave the browser to read the code in Telegram, and the phone may re
 The language switch reloads it too.
 
 - The app saves in `sessionStorage`: the current step, both typed values, and for the last sent
-  code its phone or email, the time it was sent and the end of the waiting time. Never the code
-  digits.
+  code its phone or email, the time it was sent and the end of the waiting time, and whether the field is locked
+  (410, 429 or 403 in 5.2; the error itself is not kept). Never the code digits.
 - When the page opens, it continues from there. If the last code was sent more than 10 minutes
-  ago, it opens the phone or email step with the values filled in.
+  ago, it opens the phone or email step with the values filled in. Between 2 and 10 minutes the code itself has expired, but
+  the person sees where they were and can ask for a new one.
 - Everything is deleted after a successful sign-in.
 - If `sessionStorage` cannot be used, everything else still works.
 
 ## 6. Rules for all steps
 - Error texts come from the message files by the error's code, not from the API's `message`.
-- Every request sets `Accept-Language` to exactly `uk` or `en`, the language of the page.
+- Every request, also `/verify` and `/logout`, sets `Accept-Language` to exactly `uk` or `en`, the language of the page.
 - A countdown looks like `0:45`, or `1:05:00` from one hour. It is calculated from the clock, so
   it stays right after the phone was locked.
 - Phone, email and code are never put in the page address or in the browser's log.
@@ -176,41 +188,53 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
 
 - AC-01-30 (test): `/verify` with 200 sets the cookie of section 3 with exactly these properties;
   other answers set none. `/logout` deletes it with 204 and 401 and not with 503.
-- AC-01-31 (test): The signed-in check accepts a valid cookie without the header. With a wrong
-  header and a valid cookie it gives `UNAUTHORIZED`; with a wrong cookie too.
-- AC-01-32 (test): Each redirect and each 503 case of section 4 happens as described, in both
-  languages.
+- AC-01-31 (test): No header and a valid cookie → the account. A wrong header and a valid cookie,
+  no header and a wrong cookie, or neither → `UNAUTHORIZED`.
+- AC-01-32 (test): Every cell of the "who sees what" table in section 4 happens as
+  described, in both languages, with one case for `ACCOUNT_REMOVED`. The account page shows its
+  three texts, and both pages have their tab titles.
 - AC-01-33 (test): The page opens on the phone step. Switching to email and back keeps both typed
   values.
 - AC-01-34 (test): Each example in the table of 5.1, ` 050 123-45-67` and `+380 (50) 123 45 67`
   request a code for the right number. `+380 `, `+38050123456` and an empty email show their error,
-  and nothing is requested.
+  and nothing is requested. ` Anna-K@Example.com ` requests a code for `anna-k@example.com`.
 - AC-01-35 (test): A code request sends only `phone` or only `email`, and `Accept-Language` equal
   to the page language. While it runs, the button shows `signIn.sending` and a second press sends
   nothing.
 - AC-01-36 (test): Each answer in the table of 5.1 shows what the table says. The button on the
   yellow card opens the email step. Editing removes the error, the card and the countdown.
 - AC-01-37 (test): Given a code was sent 30 seconds ago and the person went back, when they press
-  **Send code** for the same number, then the code step opens without a request, with 0:30 left.
+  **Send code** for the same number, written with other spaces, then the code step opens without a request, with 0:30 left.
   For another number a request is sent.
 - AC-01-38 (test): The code field keeps only digits, at most 4, also when pasting `48 17 5`.
   **Continue** works only with 4 digits, and typing the 4th digit sends nothing.
 - AC-01-39 (test): Each answer in the table of 5.2 shows what the table says. After `INVALID_CODE`,
-  typing one digit leaves only that digit.
+  typing one digit leaves only that digit, pasting `1234` leaves `1234`, and Backspace leaves an
+  empty field; each removes the error. Two quick presses on **Continue** send one request.
 - AC-01-40 (test): The countdown shows 0:45 after 15 seconds. After 60 seconds the link appears.
   A new code empties the field, restarts the countdown and shows `signIn.resent`. A 429 with
   `retryAfter` 3900 shows 1:05:00.
 - AC-01-41 (test): Back and `signIn.changePhone` return to the phone step with the number still in
   the field.
-- AC-01-42 (test): After a reload at the code step, the code step opens with the same number and
-  the right time left. After 10 minutes and 1 second, the phone step opens with the number filled
-  in. The saved data never has the code digits, and is empty after signing in.
+- AC-01-42 (test): Given a code sent at 0 seconds and a reload at 20 seconds, then the code step
+  opens with the same number and 0:40. With a reload at exactly 10 minutes the code step opens; at
+  10 minutes and 1 second the phone step, with the number filled in. A locked field is still locked
+  after a reload. The saved data never has the code digits or the token, and is empty after
+  signing in.
 - AC-01-43 (test): With `sessionStorage` throwing on every use, a full sign-in still works.
 - AC-01-44 (test): **Sign out** opens `/<lang>` with 204 and 401, and shows the error with 503 and
   with no connection.
-- AC-01-45 (test): Every field has a label, an error is linked to its field and announced, and the
-  focus is in the field when a step opens.
-- AC-01-46 (manual): On a phone 360 to 390 px wide, all steps match the picture in both languages.
+- AC-01-45 (test): Each field is found by its label. An error has `role="alert"` and its id is in
+  the field's `aria-describedby`; `signIn.resent` has `role="status"`. After each change of step the
+  field has the focus. The fields have the `autocomplete`, `type` or `inputmode` of section 5.
+- AC-01-48 (test): The code step shows `+380501234567` as `+380 50 123 45 67` and `+447700900123`
+  unchanged, in an element that does not wrap, and an email in lower case.
+- AC-01-49 (test): `/verify` and `/logout` are called with `Accept-Language` equal to the page
+  language. During a full sign-in the page address does not change until the account page opens,
+  and nothing is written to the browser's log.
+- AC-01-50 (test): `globals.css` has the three new colors with these values.
+- AC-01-46 (manual): At 360 and 390 px wide, in both languages, every step has the texts, icon,
+  order and colors of the picture, no sideways scrolling, and buttons and links at least 44 px high.
 - AC-01-47 (manual, together with AC-01-29): Valerii signs in on dev with a real code from
   Telegram and one by email, closes the browser, comes back still signed in, and signs out.
 
@@ -223,6 +247,14 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
   the first step. Accepted.
 - EC-01-13: The app closes while `/verify` runs → the code may be used up, and the person sees
   `CODE_EXPIRED` and asks for a new one. Accepted.
+
+- EC-01-14: `/code` takes more than 20 seconds, but the code arrives → the person sees the general
+  error, and a new press gets a countdown of up to 60 seconds. Accepted; the server gives up on a
+  service after 10 seconds, so this is rare.
+- EC-01-15: The session ends while the account page is open → **Sign out** gets 401 and opens the
+  home page (AC-01-44).
+- EC-01-16: The clock of the phone is changed → a countdown may be wrong, but the server still
+  decides. Accepted.
 
 ## 10. States
 | Step | Goes to |
