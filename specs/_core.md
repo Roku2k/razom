@@ -14,7 +14,8 @@ so they can meet new people offline.
 
 | Term | Definition |
 |------|------------|
-| **User** | A person with a completed profile (phone verified, age, interests, photo). |
+| **Account** | What the first successful sign-in creates (spec 01). Belongs to one phone number or one sign-in email address. |
+| **User** | A person with an account and a completed profile (phone number or email verified, age, interests, photo). The `users` table also holds accounts whose profile is not finished. |
 | **Breakfast** | One planned meetup: one group, one venue, one date and start time. |
 | **Group** | The users assigned to one breakfast. Size 3–5. |
 | **Join** | A user taps "Join" and is placed into the nearest available breakfast. |
@@ -68,7 +69,9 @@ so they can meet new people offline.
 
 | Entity | Key fields |
 |--------|-----------|
-| User | id, phone, age, gender, interests, photo, language, pausedUntil, removed |
+| User | id, signInMethod (telegram / email), phone (null for email accounts), email, age, gender, interests, photo, language, pausedUntil, removed |
+| SignInCode | id, method, address, codeHash, status (sending / sent / failed), wrongAttempts, createdAt, usedAt |
+| Session | tokenHash, userId, createdAt, expiresAt |
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
 | Breakfast | id, venueId, startsAt (Europe/Kyiv), status (planned / cancelled / held / not held) |
 | Membership | breakfastId, userId, status (joined / confirmed / left / arrived / no-show), confirmedAt, hereAt, arrivedAt, failedAttempts, lockedUntil |
