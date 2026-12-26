@@ -346,7 +346,8 @@ clock in the app that tests can set. SQL gets it as a value and never uses `now(
 | `failed` | the service refused it or didn't answer | never; it is deleted after 24 hours |
 
 ## 12. Out of scope
-- Screens, and where the browser keeps the token (RAZ-18).
+- Screens, and where the browser keeps the token: see 01-sign-in-screens.md (RAZ-18), which adds
+  a cookie to `/verify`, `/logout` and section 4.4.
 - Test accounts with a fixed code (RAZ-17). This spec adds no way around the real code.
 - Profile fields and `GET /me` (RAZ-20).
 - Changing the phone number or sign-in email, and deleting an account.

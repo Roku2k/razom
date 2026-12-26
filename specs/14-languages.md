@@ -61,8 +61,6 @@ content the page scrolls; nothing overlaps.
 | `home.subtitle` | Невеликі компанії, спільні інтереси, одна кав'ярня у вихідний. | Small groups, shared interests, one café at the weekend. |
 | `home.logoAlt` | Razom | Razom |
 | `home.continue` | Продовжити | Continue |
-| `signUp.soonTitle` | Реєстрація скоро відкриється | Sign-up is opening soon |
-| `signUp.soonText` | Ми ще готуємо цю сторінку. | We're still working on this page. |
 | `language.label` | Мова | Language |
 | `language.uk` | Українська | Українська |
 | `language.en` | English | English |
@@ -76,14 +74,12 @@ The switch shows "UA" and "EN" in both versions. `language.label` is not visible
 the short and the full name, for example "UA, Українська". The current one is marked with
 `aria-current="true"`.
 
-### 3.5 "Coming soon" page
-`/<lang>/sign-up` shows `signUp.soonTitle` as the `h1`, `signUp.soonText` under it, and a link
-home with the text `notFound.home`, styled as the button. The browser tab shows `signUp.soonTitle`. The real sign-up
-(RAZ-18) replaces this page.
+### 3.5 Sign-up and "not found" pages
+`/<lang>/sign-up` is described in 01-sign-in-screens.md. It replaced the "coming soon" page.
 
-This page and the "not found" page have the language switch in the same place as the home page,
-and no logo. Their heading, text and link are centered in the free space. On both, the switch
-leads to the same path in the other language.
+The "not found" page has the language switch in the same place as the home page, and no logo. Its
+heading and link are centered in the free space. The switch leads to the same path in the other
+language.
 
 ### 3.6 Look
 - **Font:** Manrope (Google Fonts, `latin` and `cyrillic`, weights 400 to 800) for the whole app.
@@ -138,11 +134,9 @@ leads to the same path in the other language.
 
 - AC-14-18 (test): Given the home page in `uk` or `en`, then the Continue button is a link to
   `/uk/sign-up` or `/en/sign-up`.
-- AC-14-19 (test): When `/uk/sign-up` and `/en/sign-up` are rendered, then each shows the texts
-  from 3.5 in its language and a link to `/uk` or `/en`, and the tab title is
-  `signUp.soonTitle`.
-- AC-14-23 (test): When the "coming soon" and the "not found" page are rendered, then each
-  shows the language switch and no logo.
+- AC-14-19: removed; 01-sign-in-screens.md replaced the page.
+- AC-14-23 (test): When the "not found" page is rendered, then it shows the language switch and
+  no logo.
 - AC-14-20 (test): Given the home page, then the logo is `razom-logo.svg` with `home.logoAlt` as
   its alternative text, and the visible text of the page contains no other "Razom".
 - AC-14-21 (test): `globals.css` contains the five colors from 3.6 with these values and no
@@ -168,7 +162,7 @@ leads to the same path in the other language.
 
 **Build**
 - AC-14-17 (manual, by the developer or reviewer): the `next build` output lists the pages for
-  `/uk`, `/en`, `/uk/sign-up` and `/en/sign-up` as static, not dynamic.
+  `/uk` and `/en` as static, not dynamic.
 
 ## 5. Edge cases
 - EC-14-1: `/fr` or `/EN` → not a language, so it redirects to `/uk/fr` or `/uk/EN`, which is
@@ -186,7 +180,7 @@ No database changes. The only stored data is the `razom_lang` cookie.
 - The language in the user's profile and in settings (F-02, F-15). Once a user signs in, the
   profile spec decides how the two work together.
 - Emails and server messages in both languages. Spec 01 defines how the server learns the language.
-- The real sign-up page (RAZ-18).
+- The sign-in screens (01-sign-in-screens.md).
 - A dark mode.
 
 ## 8. Success metrics
