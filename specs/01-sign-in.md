@@ -23,7 +23,8 @@ This spec has no screens; they come in RAZ-18.
 - **Phone:** must match `^\+[1-9]\d{7,14}$`. The server does not repair other formats.
 - **Email:** whitespace around it is removed and it becomes lower case. Then it must match
   `^[^\s@]+@[^\s@]+\.[^\s@]+$` and have at most 254 characters.
-- **Request language:** `en` only if the `Accept-Language` header is exactly `en`, otherwise `uk`.
+- **Request language:** `en` only if the `Accept-Language` header is exactly `en`
+  (lower case, no spaces), otherwise `uk`.
   The app always sets this header itself, to `uk` or `en`, the language of the page the person is
   on. A browser's own header, such as `en-US,en;q=0.9`, therefore gives `uk`. This follows
   spec 14: the browser's language setting is not used.
@@ -50,7 +51,7 @@ Checks, in this order. The first one that fails gives the answer.
 |---|---|---|
 | 1 | Body is not a JSON object, or has both or neither of `phone` and `email` | 400 `VALIDATION_ERROR` |
 | 2 | Phone or email has a wrong format | 400 `INVALID_PHONE` / `INVALID_EMAIL` |
-| 3 | Database, `AUTH_SECRET` or the key of this flow's service is missing | 503 `SERVICE_UNAVAILABLE` |
+| 3 | Database, `AUTH_SECRET` or the key of this flow's service is missing, or the database fails at any point | 503 `SERVICE_UNAVAILABLE` |
 | 4 | A limit from section 5 is reached | 429 `TOO_MANY_REQUESTS` with `retryAfter` |
 | 5 | Telegram says the number has no Telegram, or is invalid | 422 `NO_TELEGRAM`, or 400 `INVALID_PHONE` |
 | 6 | The code could not be sent for another reason, or no answer within 10 seconds | 503 `SERVICE_UNAVAILABLE` |
@@ -82,13 +83,13 @@ Checks, in this order. The first one that fails gives the answer.
   `true`. Otherwise it is `false`, even if the profile was never finished.
 - `profileComplete` is always `false` for now. The profile spec (RAZ-20) replaces this.
 - Marking the code as used, creating the account and creating the session happen in one database
-  transaction. If the account was created by another request in the meantime, the existing one is
-  used and the answer is still 200.
+  transaction. If another request created the account in the meantime, for example with an
+  earlier code, the existing account is used and the answer is 200 with `isNewUser` false.
 - After a 200, and only then, the feature calls
   `logEvent({ name: "code_verified", userId })` (spec 13).
 
 ### 4.3 `/logout` — sign out
-Valid token → its session is deleted, 204 with no body. Missing, unknown or expired token → 401
+The header rules are those of 4.4. Valid token → its session is deleted, 204 with no body. Missing, unknown or expired token → 401
 `UNAUTHORIZED`. A removed user can also sign out. Other devices stay signed in. If the database
 is missing or fails → 503 `SERVICE_UNAVAILABLE`.
 
@@ -97,7 +98,9 @@ A function in `src/lib/auth/` for all later endpoints. It reads `Authorization: 
 and gives the account, `UNAUTHORIZED` (401) or `ACCOUNT_REMOVED` (403). It reads the account from
 the database every time, so a removal works at once; the sessions themselves are kept. The header
 must be the word `Bearer` (any case), one space and a token of 43 base64url characters. Anything
-else is `UNAUTHORIZED`.
+else is `UNAUTHORIZED`. If the database is missing or fails, it gives `SERVICE_UNAVAILABLE` (503).
+The function needs no role: it works for every account, with or without a finished profile. A
+paused user counts as signed in; the pause is checked where it matters, when joining.
 
 ## 5. Limits for sending codes
 FR-01.3 gives the 60 seconds. The other limits are new: without them, somebody could keep asking
@@ -142,11 +145,18 @@ test shows another name, this table is updated.
 **Email:** `POST https://api.resend.com/emails`, header `Authorization: Bearer <RESEND_API_KEY>`,
 JSON body `from`, `to`, `subject`, `text`. No HTML. Sent = status 2xx.
 
-**Logs:** a failed send logs `Telegram send failed: <error>` or `Email send failed: <status>`.
-The Telegram error is logged only if it matches `^[A-Z0-9_]{1,64}$`, otherwise `UNKNOWN`. With no
-answer in time, both say `TIMEOUT`. Any other failure logs `Sign-in failed`. The two lines of
-spec 13 are also allowed. No log line ever has
-an address, code, token, IP, key or the text of an exception.
+**Logs:** exactly one line per failed request, and none for the other answers:
+
+| Situation | Log line |
+|---|---|
+| Telegram answered with an error | `Telegram send failed: <error>`; `UNKNOWN` if it doesn't match `^[A-Z0-9_]{1,64}$` or the answer can't be read |
+| Resend answered with a status other than 2xx | `Email send failed: <status>` |
+| No answer within 10 seconds, or no connection | `Telegram send failed: TIMEOUT` or `Email send failed: TIMEOUT` |
+| A setting is missing | `Sign-in is not configured` |
+| The database fails, or any other failure | `Sign-in failed` |
+
+The two lines of spec 13 can come in addition. No line ever has an address, code, token, IP, key
+or the text of an exception.
 
 ## 7. Data
 Three new tables in one new migration. All times are `timestamptz`.
@@ -162,6 +172,7 @@ Three new tables in one new migration. All times are `timestamptz`.
 | `removed_at` | timestamptz | null = not removed |
 | `created_at` | timestamptz | not null, `now()` |
 
+- In all three tables the app always gives the times itself; `now()` is only the column default.
 - `email` is unique only among users with `sign_in_method` = `email`.
 - The rules for `sign_in_method`, `phone` and `email` are also database checks.
 - The profile spec adds the other fields.
@@ -230,9 +241,10 @@ clock in the app that tests can set. SQL gets it as a value and never uses `now(
   request to `name@example.com` with the subject and text of section 8, in English for
   `Accept-Language: en` and in Ukrainian for `uk`, `en-US,en;q=0.9` and no header.
 - AC-01-3 (test): Each case of rows 1 and 2 in 4.1 gives its answer, and nothing is sent or saved.
-- AC-01-4 (test): Given the database, `AUTH_SECRET` (missing or shorter than 32 characters) or the
-  flow's key is missing, then the answer is 503 and nothing is sent. The key of the other flow
-  may be missing.
+- AC-01-4 (test): Given the database, `AUTH_SECRET` (missing or 31 characters) or the flow's key is
+  missing, then `/code` gives 503 and nothing is sent. The key of the other flow may be missing.
+  Given the database or `AUTH_SECRET` is missing, `/verify` gives 503. Given the database is
+  missing, `/logout` gives 503. A database that fails gives 503 in all three.
 - AC-01-5 (test): Each Telegram error in section 6 gives the answer in its table. A Resend status
   of 403, and no answer for 10 seconds from either service, give 503.
 - AC-01-6 (test): Given a code was sent, when a new one is requested after 59 seconds, then the
@@ -241,9 +253,12 @@ clock in the app that tests can set. SQL gets it as a value and never uses `now(
   at 2401 seconds, then the answer is 429 with `retryAfter` 1199, the longer of the two reached
   limits. At 3600 seconds it is sent. Given 10 codes sent one every 2 hours from 0, when an 11th is
   requested 1 hour after the 10th, then `retryAfter` is 18000. Another address is not affected.
-- AC-01-8 (test): The 31st request within 1 hour from one IP gives 429, for any addresses.
-- AC-01-9 (test): Given sending failed, when a new code is requested at once, then it is sent. The
-  code sent before the failure still works until it expires.
+- AC-01-8 (test): Given 30 requests at 0 seconds from one IP for 30 addresses, when a 31st address
+  is used at 10 seconds, then the answer is 429 with `retryAfter` 3590. From another IP, or
+  without the header, it is sent.
+- AC-01-9 (test): Given a code sent at 0 seconds and a failed sending at 61 seconds, then a new
+  request at 62 seconds is sent. In a second run without that new request, the code from 0
+  seconds still signs the person in at 62 seconds.
 - AC-01-10 (test): Given two requests for the same address, the second one starting while the
   fake service has not yet answered the first, then only the first is sent and the second gives
   429 with `retryAfter` 60.
@@ -251,15 +266,16 @@ clock in the app that tests can set. SQL gets it as a value and never uses `now(
 **Checking**
 - AC-01-11 (test): Given a new address and the correct code, then an account and a session are
   created and the answer is 200 with `isNewUser` true, `profileComplete` false and `expiresIn`
-  2592000. The next sign-in gives `isNewUser` false and the same user.
+  2592000. The next sign-in, with ` Name@Example.COM ` instead of `name@example.com`, gives
+  `isNewUser` false and the same user.
 - AC-01-12 (test): 5 wrong codes give `attemptsLeft` 4, 3, 2, 1 and then `TOO_MANY_ATTEMPTS`.
   After that, the correct code also gives `TOO_MANY_ATTEMPTS`.
-- AC-01-13 (test): A code works 119 seconds after it was created and gives `CODE_EXPIRED` after
-  120 seconds.
+- AC-01-13 (test): A code works 119.999 seconds after it was created and gives `CODE_EXPIRED` at
+  exactly 120 seconds.
 - AC-01-14 (test): `CODE_EXPIRED` for an address without a code, for a code used before, and for
   the correct code of the other flow or another address.
 - AC-01-15 (test): Given a new code was sent, then the previous code gives `INVALID_CODE` (the
-  test uses two different codes).
+  test sets the codes, so that they differ).
 - AC-01-16 (test): Given the same correct code is sent twice with `Promise.all`, then one answer
   is 200, the other is 410, and there is one account and one session.
 - AC-01-17 (test): Given 10 wrong codes are sent with `Promise.all`, then exactly 4 answers are
@@ -277,12 +293,15 @@ clock in the app that tests can set. SQL gets it as a value and never uses `now(
   unknown token and a session exactly 30 days old; and `ACCOUNT_REMOVED` once
   `removed_at` is set.
 - AC-01-22 (test): Given a user signed in on two devices, when one signs out, then the answer is
-  204, that token stops working and the other one still works. Signing out again gives 401.
+  204, that token stops working and the other one still works. Signing out again gives 401. A removed
+  user gets 204.
 
 **Safety**
 - AC-01-23 (test): After a complete sign-in with a fixed code, token and IP, no column of the
   three tables equals the code, and no column contains the token or the IP.
-- AC-01-24 (test): In all failure tests above, the log has only lines allowed by section 6.
+- AC-01-24 (test): Each situation in the log table of section 6 logs exactly its line, and the
+  answers 200, 204, 400, 401, 403, 410, 429 and 422 log nothing, except the Telegram line for
+  422 and for `INVALID_PHONE` from Telegram.
 - AC-01-25 (test): Every response has `Cache-Control: no-store`, and every error has the text of
   section 8 in the request language.
 - AC-01-26 (test): The database refuses a second user with the same phone, a second `email` user
@@ -307,10 +326,15 @@ clock in the app that tests can set. SQL gets it as a value and never uses `now(
   codes are separate.
 - EC-01-4: Somebody requests codes for another person's address → the owner gets at most 10
   messages a day and may have to wait before signing in. Accepted for the MVP.
-- EC-01-6: A phone number gets a new owner → the new owner can sign in to the old account.
-  Accepted for the MVP.
 - EC-01-5: Many people share one IP, for example a mobile network → the 30-per-hour limit could
   stop some of them. Checked after launch.
+
+- EC-01-6: A phone number gets a new owner → the new owner can sign in to the old account.
+  Accepted for the MVP.
+- EC-01-7: The code was sent but saving `sent` fails → same as EC-01-1. Accepted.
+- EC-01-8: Somebody guesses codes for one address all day → at most 50 guesses of 10,000 in 24
+  hours, a chance of about 0.5%. Accepted for the MVP; more digits would lower it.
+- EC-01-9: Resend refuses an address that doesn't exist → 503 with the general text. Accepted.
 
 ## 11. States
 | Code status | Entered when | Leaves when |

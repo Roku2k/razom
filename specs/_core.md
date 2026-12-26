@@ -39,7 +39,8 @@ so they can meet new people offline.
 
 | Role | Can |
 |------|-----|
-| **User** | Fill profile, join, confirm, leave, check in, rate, report |
+| **Account without a finished profile** | Sign in, sign out, fill the profile |
+| **User** | Change the profile, join, confirm, leave, check in, rate, report |
 | **Code holder** | Everything a user can, plus see the check-in code during the window |
 | **Admin** | Pick venues, review no-show appeals, review reports, pause or remove users |
 
@@ -70,7 +71,7 @@ so they can meet new people offline.
 
 | Entity | Key fields |
 |--------|-----------|
-| User | id, signInMethod (telegram / email), phone (null for email accounts), email, age, gender, interests, photo, language, pausedUntil, removed |
+| User | id, signInMethod (telegram / email), phone (null for email accounts), email, age, gender, interests, photo, language, pausedUntil, removedAt (empty = not removed) |
 | SignInCode | id, method, address, codeHash, ipHash, status (sending / sent / failed), wrongAttempts, createdAt, usedAt |
 | Session | tokenHash, userId, createdAt, expiresAt |
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
