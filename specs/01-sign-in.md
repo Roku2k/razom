@@ -2,10 +2,10 @@
 
 **Status:** ready (v1)
 **Depends on:** _core.md, 00-database-connection.md, 13-event-log.md, 14-languages.md
-**API:** docs/api/openapi.yaml 0.3.0 (`requestCode`, `verifyCode`, `logout`)
+**API:** docs/api/openapi.yaml 0.4.0 (`requestCode`, `verifyCode`, `logout`)
 **Decision note:** /decisions/004-sign-in.md
 **FRS item:** F-01 (FR-01.1 to FR-01.6)
-**Jira:** RAZ-16
+**Jira:** RAZ-16 (built). The cookie in 4.2, 4.3 and 4.4 is added by 01-sign-in-screens.md (RAZ-18)
 
 ## 1. Goal
 The server can send a sign-in code, check it, create the account and keep the person signed in.
@@ -77,6 +77,7 @@ Checks, in this order. The first one that fails gives the answer.
 | 8 | Correct code, but the user was removed | 403 `ACCOUNT_REMOVED`; the code is used up |
 | 9 | Correct code | 200 with `accessToken`, `expiresIn` 2592000, `isNewUser`, `profileComplete` |
 
+- A 200 also sets the token as the cookie `razom_session` (01-sign-in-screens.md, section 3).
 - Rows 1 to 5 never count as an attempt.
 - A removed user who enters a wrong code gets `INVALID_CODE`, like anyone else.
 - If there is no account for this flow and address, a correct code creates it and `isNewUser` is
@@ -90,7 +91,8 @@ Checks, in this order. The first one that fails gives the answer.
 
 ### 4.3 `/logout` — sign out
 The header rules are those of 4.4. Valid token → its session is deleted, 204 with no body. Missing, unknown or expired token → 401
-`UNAUTHORIZED`. A removed user can also sign out. Other devices stay signed in. If the database
+`UNAUTHORIZED`. A removed user can also sign out. Other devices stay signed in. With 204 and 401 the
+cookie is deleted too. If the database
 is missing or fails → 503 `SERVICE_UNAVAILABLE`.
 
 ### 4.4 Checking who is signed in
@@ -98,7 +100,8 @@ A function in `src/lib/auth/` for all later endpoints. It reads `Authorization: 
 and gives the account, `UNAUTHORIZED` (401) or `ACCOUNT_REMOVED` (403). It reads the account from
 the database every time, so a removal works at once; the sessions themselves are kept. The header
 must be the word `Bearer` (any case), one space and a token of 43 base64url characters. Anything
-else is `UNAUTHORIZED`. If the database is missing or fails, it gives `SERVICE_UNAVAILABLE` (503).
+else is `UNAUTHORIZED`. A request without this header may bring the token in the cookie
+`razom_session` instead. If the database is missing or fails, it gives `SERVICE_UNAVAILABLE` (503).
 The function needs no role: it works for every account, with or without a finished profile. A
 paused user counts as signed in; the pause is checked where it matters, when joining.
 
@@ -291,7 +294,7 @@ clock in the app that tests can set. SQL gets it as a value and never uses `now(
 
 **Sessions**
 - AC-01-21 (test): The function of 4.4 gives the user for a valid token; `UNAUTHORIZED` for no
-  header, `Bearer` without a token, a token without `Bearer`, two spaces, 42 characters, an
+  header and no cookie, `Bearer` without a token, a token without `Bearer`, two spaces, 42 characters, an
   unknown token and a session exactly 30 days old; and `ACCOUNT_REMOVED` once
   `removed_at` is set.
 - AC-01-22 (test): Given a user signed in on two devices, when one signs out, then the answer is
@@ -346,7 +349,8 @@ clock in the app that tests can set. SQL gets it as a value and never uses `now(
 | `failed` | the service refused it or didn't answer | never; it is deleted after 24 hours |
 
 ## 12. Out of scope
-- Screens, and where the browser keeps the token (RAZ-18).
+- Screens, and where the browser keeps the token: see 01-sign-in-screens.md (RAZ-18), which adds
+  a cookie to `/verify`, `/logout` and section 4.4.
 - Test accounts with a fixed code (RAZ-17). This spec adds no way around the real code.
 - Profile fields and `GET /me` (RAZ-20).
 - Changing the phone number or sign-in email, and deleting an account.
