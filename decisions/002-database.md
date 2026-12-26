@@ -2,7 +2,7 @@
 
 **Date:** 2026-12
 **Status:** decided
-**Spec:** /specs/01-database-connection.md
+**Spec:** /specs/00-database-connection.md
 
 ## Problem
 Sign-in, joining and check-in all need to store data. The repo has no database yet.

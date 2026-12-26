@@ -10,11 +10,11 @@ const RUN = {
 };
 
 describe("migration decision", () => {
-  it("AC-01-6: the three expected values return run", () => {
+  it("AC-00-6: the three expected values return run", () => {
     expect(shouldMigrate(RUN)).toBe("run");
   });
 
-  it("AC-01-7: any missing or different variable returns skip", () => {
+  it("AC-00-7: any missing or different variable returns skip", () => {
     expect(shouldMigrate({ ...RUN, VERCEL_GIT_COMMIT_REF: "feature/x" })).toBe("skip");
     expect(shouldMigrate({ ...RUN, VERCEL_GIT_COMMIT_REF: "release" })).toBe("skip");
     expect(
@@ -27,7 +27,7 @@ describe("migration decision", () => {
 });
 
 describe("migration step", () => {
-  it("AC-01-8: missing DATABASE_URL_UNPOOLED fails with message", async () => {
+  it("AC-00-8: missing DATABASE_URL_UNPOOLED fails with message", async () => {
     const log = vi.fn();
     const apply = vi.fn();
     const code = await runMigrationStep({ env: RUN, apply, log });
@@ -36,7 +36,7 @@ describe("migration step", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it("AC-01-9: failed migration exits non-zero and hides connection string", async () => {
+  it("AC-00-9: failed migration exits non-zero and hides connection string", async () => {
     const url = "postgres://user:secret@host/db";
     const log = vi.fn();
     const code = await runMigrationStep({
@@ -61,7 +61,7 @@ describe("migration step", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it("EC-01-4: run case with nothing pending succeeds and logs success", async () => {
+  it("EC-00-4: run case with nothing pending succeeds and logs success", async () => {
     const url = "postgres://user:secret@host/db";
     const log = vi.fn();
     const apply = vi.fn().mockResolvedValue(undefined);
@@ -75,7 +75,7 @@ describe("migration step", () => {
     expect(log).toHaveBeenCalledWith("Migrations applied");
   });
 
-  it("AC-01-10: build script runs migration after next build, only on success", () => {
+  it("AC-00-10: build script runs migration after next build, only on success", () => {
     const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
     const build: string = scripts.build;
     expect(build).toMatch(/^next build && .*migrate/);

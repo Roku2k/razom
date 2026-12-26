@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("GET /api/health", () => {
-  it("AC-01-5: connection() is called before the database check", async () => {
+  it("AC-00-5: connection() is called before the database check", async () => {
     vi.stubEnv("DATABASE_URL", "postgres://fake");
     execute.mockResolvedValueOnce([]);
     await GET();
@@ -35,7 +35,7 @@ describe("GET /api/health", () => {
     );
   });
 
-  it("AC-01-5: every answer has Cache-Control no-store", async () => {
+  it("AC-00-5: every answer has Cache-Control no-store", async () => {
     vi.stubEnv("DATABASE_URL", "postgres://fake");
     execute.mockResolvedValueOnce([]);
     const ok = await GET();
