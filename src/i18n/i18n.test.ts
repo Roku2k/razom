@@ -45,11 +45,17 @@ describe("message files", () => {
 
   it("AC-14-7: home texts match the spec table", () => {
     const t = (l: "uk" | "en") => createTranslator({ locale: l, messages: messages[l] });
-    expect(t("uk")("home.title")).toBe("Razom — сніданки з новими людьми в Одесі");
+    expect(t("uk")("home.tabTitle")).toBe("Razom — сніданки з новими людьми в Одесі");
+    expect(t("uk")("home.title")).toBe("Сніданки з новими людьми в Одесі");
     expect(t("uk")("home.subtitle")).toBe("Невеликі компанії, спільні інтереси, одна кав'ярня у вихідний.");
+    expect(t("uk")("home.continue")).toBe("Продовжити");
+    expect(t("uk")("signUp.soonTitle")).toBe("Реєстрація скоро відкриється");
     expect(t("uk")("language.label")).toBe("Мова");
-    expect(t("en")("home.title")).toBe("Razom — breakfast with new people in Odesa");
+    expect(t("en")("home.tabTitle")).toBe("Razom — breakfast with new people in Odesa");
+    expect(t("en")("home.title")).toBe("Breakfast with new people in Odesa");
     expect(t("en")("home.subtitle")).toBe("Small groups, shared interests, one café at the weekend.");
+    expect(t("en")("home.continue")).toBe("Continue");
+    expect(t("en")("signUp.soonText")).toBe("We're still working on this page.");
     expect(t("en")("language.label")).toBe("Language");
   });
 
@@ -74,13 +80,37 @@ describe("plurals", () => {
 });
 
 describe("fonts", () => {
-  it("AC-14-16: fonts load the cyrillic and latin subsets", () => {
+  it("AC-14-16: Manrope loads the cyrillic and latin subsets", () => {
     const src = readFileSync("src/app/[lang]/layout.tsx", "utf8");
+    expect(src).toContain("Manrope(");
+    expect(src).not.toMatch(/Geist/);
     const subsets = [...src.matchAll(/subsets:\s*\[([^\]]*)\]/g)];
     expect(subsets.length).toBeGreaterThan(0);
     for (const m of subsets) {
       expect(m[1]).toContain('"latin"');
       expect(m[1]).toContain('"cyrillic"');
     }
+  });
+});
+
+describe("look", () => {
+  it("AC-14-21: five colors, light only", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    const colors = {
+      "--ink": "#1C2333",
+      "--ink-muted": "#5B6473",
+      "--on-ink": "#FFFFFF",
+      "--surface-raised": "#FFFFFF",
+      "--surface-sunken": "#F2F3F5",
+    };
+    for (const [name, value] of Object.entries(colors)) {
+      expect(css).toMatch(new RegExp(`${name}:\\s*${value};`, "i"));
+    }
+    expect(css).not.toContain("prefers-color-scheme");
+    expect(css).toMatch(/color-scheme:\s*light/);
+  });
+
+  it("AC-14-20: logo file is copied unchanged", () => {
+    expect(readFileSync("public/razom-logo.svg")).toEqual(readFileSync("specs/assets/razom-logo.svg"));
   });
 });

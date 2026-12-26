@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { lang } from "next/root-params";
+import { buttonClass, PageShell } from "@/components/page-shell";
 import { defaultLocale, isLocale } from "@/i18n/config";
 import { getTranslator } from "@/i18n/messages";
 
@@ -17,11 +18,15 @@ export default async function NotFound() {
   const locale = await currentLocale();
   const t = getTranslator(locale);
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 px-4 py-8">
-      <h1 className="text-2xl font-semibold">{t("notFound.title")}</h1>
-      <Link href={`/${locale}`} className="underline">
-        {t("notFound.home")}
-      </Link>
-    </main>
+    <PageShell lang={locale}>
+      <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+        <h1 className="text-[28px] leading-[1.15] font-extrabold tracking-[-0.02em]">
+          {t("notFound.title")}
+        </h1>
+        <Link href={`/${locale}`} className={`${buttonClass} mt-8`}>
+          {t("notFound.home")}
+        </Link>
+      </div>
+    </PageShell>
   );
 }
