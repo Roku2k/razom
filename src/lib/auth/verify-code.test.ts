@@ -400,6 +400,44 @@ describe("safety", () => {
       "Sign-in failed",
       "Sign-in failed",
     ]);
+
+    // 204, 401 and 403 log nothing.
+    deps.log.mockClear();
+    clock.set(5000);
+    const first = await signIn("+380509990001");
+    expect((await logout(deps, first.accessToken)).status).toBe(204);
+    expect((await logout(deps, first.accessToken)).status).toBe(401);
+    expect((await logout(deps)).status).toBe(401);
+    await signIn("+380509990002");
+    await test.db.update(users).set({ removedAt: new Date(Date.UTC(2027, 0, 1)) });
+    clock.set(5100);
+    const removedCode = await sendPhone("+380509990002");
+    expect((await verifyCode(deps, { phone: "+380509990002", code: removedCode })).status).toBe(403);
+    expect(lines()).toEqual([]);
+
+    // A timeout logs exactly its own line.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const hanging = makeDeps(test, {
+        ...services,
+        fetch: vi.fn((_url: string, init?: RequestInit) => {
+          return new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+          });
+        }),
+      });
+      const pendingTelegram = requestCode(hanging, { phone: "+380509990003" });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect((await pendingTelegram).status).toBe(503);
+      expect(hanging.log.mock.calls.map((c) => c[0])).toEqual(["Telegram send failed: TIMEOUT"]);
+      hanging.log.mockClear();
+      const pendingEmail = requestCode(hanging, { email: "timeout@example.com" });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect((await pendingEmail).status).toBe(503);
+      expect(hanging.log.mock.calls.map((c) => c[0])).toEqual(["Email send failed: TIMEOUT"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("AC-01-25: every response has Cache-Control no-store and errors have the translated text", async () => {

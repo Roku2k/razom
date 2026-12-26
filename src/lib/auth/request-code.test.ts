@@ -9,6 +9,7 @@ import {
   createTestDb,
   type Json,
   fakeServices,
+  logout,
   makeDeps,
   requestCode,
   resetTables,
@@ -145,6 +146,30 @@ describe("sending", () => {
     });
     expect((await requestCode(failing, { phone: PHONE })).status).toBe(503);
     expect(services.telegram).not.toHaveBeenCalled();
+
+    // /verify: missing or short AUTH_SECRET, missing database, failing database.
+    const verifyBody = { phone: PHONE, code: "1234" };
+    const attemptVerify = async (d: typeof deps) => {
+      const res = await verifyCode(d, verifyBody);
+      expect(res.status).toBe(503);
+      expect((await body(res)).error.code).toBe("SERVICE_UNAVAILABLE");
+    };
+    vi.stubEnv("AUTH_SECRET", "");
+    await attemptVerify(deps);
+    vi.stubEnv("AUTH_SECRET", "x".repeat(31));
+    await attemptVerify(deps);
+    vi.stubEnv("AUTH_SECRET", SECRET);
+    await attemptVerify(noDb);
+    await attemptVerify(failing);
+
+    // /logout: missing database, failing database.
+    const attemptLogout = async (d: typeof deps) => {
+      const res = await logout(d, "A".repeat(43));
+      expect(res.status).toBe(503);
+      expect((await body(res)).error.code).toBe("SERVICE_UNAVAILABLE");
+    };
+    await attemptLogout(noDb);
+    await attemptLogout(failing);
   });
 
   it("AC-01-5: each service error gives the answer in its table", async () => {

@@ -123,6 +123,8 @@ for codes and guessing, 5 tries at a time.
   itself, so a visitor cannot fake it. Without the header the IP limit is skipped.
 - Two requests for the same address at the same moment send at most one code. The code row is
   saved before sending, under a database lock for that address.
+- Requests from the same IP are also counted one by one, under a second lock for that IP, taken
+  after the address lock.
 - A failed code (`NO_TELEGRAM`, `INVALID_PHONE` from Telegram, or 503 after sending was tried) gets
   the status `failed`. It starts no waiting time, and the previous code keeps working. A new **sent** code replaces the previous one.
 

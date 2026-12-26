@@ -57,6 +57,10 @@ export async function handleRequestCode(request: Request, rawDeps?: AuthDeps): P
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`sign-in:${flow}:${address}`}, 0))`,
       );
+      // Second lock, always after the address lock, so the IP limit is counted one by one.
+      if (ipHash) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`sign-in-ip:${ipHash}`}, 0))`);
+      }
       await tx.delete(signInCodes).where(lt(signInCodes.createdAt, new Date(nowMs - DAY)));
 
       const mine = await tx
