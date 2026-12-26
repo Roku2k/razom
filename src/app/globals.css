@@ -7,6 +7,9 @@
   --on-ink: #FFFFFF;
   --surface-raised: #FFFFFF;
   --surface-sunken: #F2F3F5;
+  --sun-tint: #FFF1C7;
+  --field-border: #8A919C;
+  --danger: #B42318;
 }
 
 @theme inline {
@@ -15,6 +18,9 @@
   --color-on-ink: var(--on-ink);
   --color-surface-raised: var(--surface-raised);
   --color-surface-sunken: var(--surface-sunken);
+  --color-sun-tint: var(--sun-tint);
+  --color-field-border: var(--field-border);
+  --color-danger: var(--danger);
   --font-sans: var(--font-manrope);
 }
 

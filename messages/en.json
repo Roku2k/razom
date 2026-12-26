@@ -6,9 +6,40 @@
     "logoAlt": "Razom",
     "continue": "Continue"
   },
-  "signUp": {
-    "soonTitle": "Sign-up is opening soon",
-    "soonText": "We're still working on this page."
+  "signIn": {
+    "tabTitle": "Sign in to Razom",
+    "back": "Back",
+    "phoneTitle": "Sign in with Telegram",
+    "phoneText": "We'll send a code to your Telegram. No password needed.",
+    "phoneLabel": "Phone number",
+    "emailTitle": "Sign in by email",
+    "emailText": "We'll send a code to your email. No password needed.",
+    "emailLabel": "Email",
+    "emailPlaceholder": "name@example.com",
+    "send": "Send code",
+    "sending": "Sending…",
+    "toEmail": "No Telegram? Sign in by email",
+    "toPhone": "Have Telegram? Sign in with your number",
+    "noTelegramTitle": "This number has no Telegram account.",
+    "noTelegramText": "Check the number or get a code by email.",
+    "toEmailShort": "Sign in by email",
+    "codeTitle": "Enter the code",
+    "codeTextTelegram": "We sent it on Telegram to {address}. The code is valid for 2 minutes.",
+    "codeTextEmail": "We sent it to {address}. The code is valid for 2 minutes.",
+    "codeLabel": "4-digit code",
+    "continue": "Continue",
+    "checking": "Checking…",
+    "wait": "You can request a new code in {time}",
+    "resend": "Send a new code",
+    "resent": "A new code has been sent.",
+    "wrongCode": "The code is incorrect. Attempts left: {count}.",
+    "changePhone": "Change number",
+    "changeEmail": "Change email"
+  },
+  "account": {
+    "title": "You're signed in",
+    "text": "Your profile is coming soon.",
+    "signOut": "Sign out"
   },
   "language": {
     "label": "Language",

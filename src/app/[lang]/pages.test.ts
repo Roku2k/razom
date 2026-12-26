@@ -16,7 +16,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("../globals.css", () => ({}));
 
 import Home, { generateMetadata as homeMetadata } from "./page";
-import SignUp, { generateMetadata as signUpMetadata } from "./sign-up/page";
+import SignUp from "./sign-up/page";
+import Account from "./account/page";
 import RootLayout from "./layout";
 import { generateMetadata as restMetadata } from "./[...rest]/page";
 
@@ -78,22 +79,16 @@ describe("layout", () => {
   }
 });
 
-describe("coming soon page", () => {
+// The old "coming soon" page and its tests (AC-14-19, AC-14-23 for that page) are gone: spec
+// 01-sign-in-screens replaces it. The new pages are tested in sign-up/gate.test.tsx.
+describe("sign-up and account pages keep the page frame", () => {
   for (const lang of langs) {
-    it(`AC-14-19: sign-up page texts, home link and tab title in ${lang}`, async () => {
-      const params = Promise.resolve({ lang });
-      const m = messages[lang];
-      const html = renderToStaticMarkup(await SignUp({ params } as never));
-      expect(html).toMatch(new RegExp(`<h1[^>]*>${m.signUp.soonTitle}</h1>`));
-      expect(html).toContain(m.signUp.soonText.replace("'", "&#x27;"));
-      expect(html).toMatch(new RegExp(`<a [^>]*href="/${lang}"[^>]*>${m.notFound.home}</a>`));
-      expect((await signUpMetadata({ params } as never)).title).toBe(m.signUp.soonTitle);
-    });
-
-    it(`AC-14-23: sign-up page has the switch and no logo in ${lang}`, async () => {
-      const html = renderToStaticMarkup(await SignUp({ params: Promise.resolve({ lang }) } as never));
-      expect(html).toContain(`aria-label="${messages[lang].language.label}"`);
-      expect(html).not.toContain("<img");
+    it(`AC-14-23: sign-up and account have the switch and no logo in ${lang}`, async () => {
+      for (const Page of [SignUp, Account]) {
+        const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ lang }) } as never));
+        expect(html).toContain(`aria-label="${messages[lang].language.label}"`);
+        expect(html).not.toContain("<img");
+      }
     });
   }
 });

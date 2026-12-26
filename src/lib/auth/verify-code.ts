@@ -1,6 +1,7 @@
 import { and, desc, eq, lte, sql } from "drizzle-orm";
 import { sessions, signInCodes, users } from "@/db/schema";
 import { now } from "./clock";
+import { sessionCookie } from "./cookie";
 import { generateToken, hashCode, hashToken, sameHash } from "./crypto";
 import { resolveDeps, requireDb, requireSecret, type AuthDeps, type Db } from "./deps";
 import { ApiError, failureResponse, jsonResponse, requestLanguage, type ErrorCode } from "./http";
@@ -124,13 +125,15 @@ export async function handleVerifyCode(request: Request, rawDeps?: AuthDeps): Pr
     }
     // After the answer is decided and saved, outside the transaction. Never throws.
     await deps.logEvent({ name: "code_verified", userId: outcome.userId });
-    return jsonResponse({
+    const response = jsonResponse({
       accessToken: outcome.token,
       expiresIn: SESSION_SECONDS,
       isNewUser: outcome.isNewUser,
       // The profile spec (RAZ-20) replaces this.
       profileComplete: false,
     });
+    response.headers.append("Set-Cookie", sessionCookie(outcome.token, SESSION_SECONDS));
+    return response;
   } catch (error) {
     return failureResponse(error, locale, deps.log);
   }
