@@ -91,6 +91,7 @@ The address in the browser stays the same for all steps. The look is in the pict
 
 - Editing the value or switching the flow removes the error, the card and the countdown. If a limit
   for the whole network is still on, the next press simply gets 429 again.
+- When the countdown ends, its text disappears and **Send code** works again.
 - If the person asks for a code for the same phone or email as the last sent code, and its waiting
   time is not over, the app returns to the code step without a new request.
 
@@ -99,7 +100,8 @@ The address in the browser stays the same for all steps. The look is in the pict
 - Text: `signIn.codeTextTelegram` or `signIn.codeTextEmail` with the cleaned phone or email. A number with
   `+380` is shown as `+380 50 123 45 67`, others as they are. It never breaks over two lines.
 - One text field that looks like four boxes. It accepts only digits, at most 4, and has a number
-  keyboard and `autocomplete="one-time-code"`. A pasted text such as `48 17` becomes `4817`.
+  keyboard and `autocomplete="one-time-code"`. From a pasted text the first 4 digits
+  are kept: `48 17 5` becomes `4817`.
 - **Continue**, or the Enter key, works when there are 4 digits. The code is not sent by itself, because
   attempts are limited. While the request runs, the button shows
   `signIn.checking`, the field cannot be changed and a second press sends nothing.
@@ -125,8 +127,14 @@ Many people leave the browser to read the code in Telegram, and the phone may re
 The language switch reloads it too.
 
 - The app saves in `sessionStorage`: the current step, both typed values, and for the last sent
-  code its phone or email, the time it was sent and the end of the waiting time, and whether the field is locked
-  (410, 429 or 403 in 5.2; the error itself is not kept). Never the code digits.
+  code its phone or email, the time it was sent and the end of the waiting time, and, if the field is locked,
+  the error code that locked it (`CODE_EXPIRED`, `TOO_MANY_ATTEMPTS` or `ACCOUNT_REMOVED`). Never
+  the code digits.
+- When the code step opens without a new request (after a reload or from 5.1), the field is empty
+  and `signIn.resent` is not shown. The countdown continues from the saved time, or the link is
+  there if it has ended. A locked field is still locked and shows the text of its error again. Other
+  errors are gone.
+- An abandoned flow stays in this tab's `sessionStorage` until the tab is closed. Accepted.
 - When the page opens, it continues from there. If the last code was sent more than 10 minutes
   ago, it opens the phone or email step with the values filled in. Between 2 and 10 minutes the code itself has expired, but
   the person sees where they were and can ask for a new one.
@@ -138,7 +146,9 @@ The language switch reloads it too.
 - Every request, also `/verify` and `/logout`, sets `Accept-Language` to exactly `uk` or `en`, the language of the page.
 - A countdown looks like `0:45`, or `1:05:00` from one hour. It is calculated from the clock, so
   it stays right after the phone was locked.
-- Phone, email and code are never put in the page address or in the browser's log.
+- Phone, email, code and token are never put in the page address or written with `console`.
+- The icons are decoration (`aria-hidden`), because the text next to them says the same.
+- If the language is switched while a request runs, its answer is not shown; 5.3 applies.
 - Every field has a visible label. Errors and `signIn.resent` are announced to screen readers, and
   an error is linked to its field. When a step opens, the keyboard focus moves to its field.
 - New colors in `globals.css`: `--sun-tint` `#FFF1C7` (icon and card), `--field-border` `#8A919C`,
@@ -201,14 +211,15 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
 - AC-01-35 (test): A code request sends only `phone` or only `email`, and `Accept-Language` equal
   to the page language. While it runs, the button shows `signIn.sending` and a second press sends
   nothing.
-- AC-01-36 (test): Each answer in the table of 5.1 shows what the table says. The button on the
+- AC-01-36 (test, one case per row): Each answer in the table of 5.1 shows what the table says. When
+  the countdown of a 429 ends, the button works again without editing. The button on the
   yellow card opens the email step. Editing removes the error, the card and the countdown.
 - AC-01-37 (test): Given a code was sent 30 seconds ago and the person went back, when they press
   **Send code** for the same number, written with other spaces, then the code step opens without a request, with 0:30 left.
   For another number a request is sent.
 - AC-01-38 (test): The code field keeps only digits, at most 4, also when pasting `48 17 5`.
   **Continue** works only with 4 digits, and typing the 4th digit sends nothing.
-- AC-01-39 (test): Each answer in the table of 5.2 shows what the table says. After `INVALID_CODE`,
+- AC-01-39 (test, one case per row): Each answer in the table of 5.2 shows what the table says. After `INVALID_CODE`,
   typing one digit leaves only that digit, pasting `1234` leaves `1234`, and Backspace leaves an
   empty field; each removes the error. Two quick presses on **Continue** send one request.
 - AC-01-40 (test): The countdown shows 0:45 after 15 seconds. After 60 seconds the link appears.
@@ -218,8 +229,9 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
   the field.
 - AC-01-42 (test): Given a code sent at 0 seconds and a reload at 20 seconds, then the code step
   opens with the same number and 0:40. With a reload at exactly 10 minutes the code step opens; at
-  10 minutes and 1 second the phone step, with the number filled in. A locked field is still locked
-  after a reload. The saved data never has the code digits or the token, and is empty after
+  10 minutes and 1 second the phone step, with the number filled in. Given a field locked by each of the
+  three errors, then after a reload it is empty and locked, and shows the same error text; a new code
+  unlocks it. The saved data never has the code digits or the token, and is empty after
   signing in.
 - AC-01-43 (test): With `sessionStorage` throwing on every use, a full sign-in still works.
 - AC-01-44 (test): **Sign out** opens `/<lang>` with 204 and 401, and shows the error with 503 and
@@ -231,7 +243,7 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
   unchanged, in an element that does not wrap, and an email in lower case.
 - AC-01-49 (test): `/verify` and `/logout` are called with `Accept-Language` equal to the page
   language. During a full sign-in the page address does not change until the account page opens,
-  and nothing is written to the browser's log.
+  and no call of `console.log`, `info`, `warn` or `error` contains the phone, email, code or token.
 - AC-01-50 (test): `globals.css` has the three new colors with these values.
 - AC-01-46 (manual): At 360 and 390 px wide, in both languages, every step has the texts, icon,
   order and colors of the picture, no sideways scrolling, and buttons and links at least 44 px high.
@@ -253,6 +265,10 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
   service after 10 seconds, so this is rare.
 - EC-01-15: The session ends while the account page is open → **Sign out** gets 401 and opens the
   home page (AC-01-44).
+- EC-01-17: The person signs in in one tab while another tab shows the steps → that tab changes only
+  after a reload. Accepted.
+- EC-01-18: On a developer's computer without https, Safari does not keep the `Secure` cookie. Use
+  Chrome or Firefox there.
 - EC-01-16: The clock of the phone is changed → a countdown may be wrong, but the server still
   decides. Accepted.
 
@@ -272,5 +288,5 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
 
 ## 12. Success metrics
 - Primary: AC-01-47 passes in both flows.
-- After launch: at least 90% of sent codes lead to a sign-in.
+- After launch: as in 01-sign-in.md, section 13.
 - Guardrail: the home page works as before and stays static.
