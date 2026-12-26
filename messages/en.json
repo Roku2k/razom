@@ -1,0 +1,15 @@
+{
+  "home": {
+    "title": "Razom — breakfast with new people in Odesa",
+    "subtitle": "Small groups, shared interests, one café at the weekend."
+  },
+  "language": {
+    "label": "Language",
+    "uk": "Українська",
+    "en": "English"
+  },
+  "notFound": {
+    "title": "This page doesn't exist",
+    "home": "Go to the home page"
+  }
+}
