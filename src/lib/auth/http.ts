@@ -1,0 +1,79 @@
+import { defaultLocale, type Locale } from "@/i18n/config";
+import { getTranslator } from "@/i18n/messages";
+
+export type ErrorCode =
+  | "VALIDATION_ERROR"
+  | "INVALID_PHONE"
+  | "INVALID_EMAIL"
+  | "NO_TELEGRAM"
+  | "TOO_MANY_REQUESTS"
+  | "INVALID_CODE"
+  | "TOO_MANY_ATTEMPTS"
+  | "CODE_EXPIRED"
+  | "ACCOUNT_REMOVED"
+  | "UNAUTHORIZED"
+  | "SERVICE_UNAVAILABLE";
+
+const STATUS: Record<ErrorCode, number> = {
+  VALIDATION_ERROR: 400,
+  INVALID_PHONE: 400,
+  INVALID_EMAIL: 400,
+  NO_TELEGRAM: 422,
+  TOO_MANY_REQUESTS: 429,
+  INVALID_CODE: 400,
+  TOO_MANY_ATTEMPTS: 429,
+  CODE_EXPIRED: 410,
+  ACCOUNT_REMOVED: 403,
+  UNAUTHORIZED: 401,
+  SERVICE_UNAVAILABLE: 503,
+};
+
+/** Thrown inside a handler to stop with this answer. */
+export class ApiError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    readonly extra: { retryAfter?: number; attemptsLeft?: number } = {},
+  ) {
+    super(code);
+  }
+}
+
+export const NO_STORE = { "Cache-Control": "no-store" };
+
+/** "en" only if the header is exactly `en`, otherwise "uk" (spec 01, section 3). */
+export function requestLanguage(request: Request): Locale {
+  return request.headers.get("accept-language") === "en" ? "en" : defaultLocale;
+}
+
+export function jsonResponse(body: unknown, status = 200): Response {
+  return Response.json(body, { status, headers: NO_STORE });
+}
+
+export function errorResponse(
+  code: ErrorCode,
+  locale: Locale,
+  extra: { retryAfter?: number; attemptsLeft?: number } = {},
+): Response {
+  const message = getTranslator(locale)(`errors.${code}`);
+  return jsonResponse({ error: { code, message, ...extra } }, STATUS[code]);
+}
+
+export function noContent(): Response {
+  return new Response(null, { status: 204, headers: NO_STORE });
+}
+
+export const LOG_NOT_CONFIGURED = "Sign-in is not configured";
+export const LOG_FAILED = "Sign-in failed";
+
+/** Thrown when the database or a setting is missing. The handler logs the fixed line. */
+export class NotConfiguredError extends Error {}
+
+/**
+ * Turns any thrown value into the answer, with exactly one log line for failures that
+ * have none yet. Never logs the text of an exception.
+ */
+export function failureResponse(error: unknown, locale: Locale, log: (m: string) => void): Response {
+  if (error instanceof ApiError) return errorResponse(error.code, locale, error.extra);
+  log(error instanceof NotConfiguredError ? LOG_NOT_CONFIGURED : LOG_FAILED);
+  return errorResponse("SERVICE_UNAVAILABLE", locale);
+}

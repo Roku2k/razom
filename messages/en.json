@@ -20,5 +20,22 @@
   "notFound": {
     "title": "This page doesn't exist",
     "home": "Go to the home page"
+  },
+  "errors": {
+    "VALIDATION_ERROR": "Please check what you entered.",
+    "INVALID_PHONE": "Please check the phone number.",
+    "INVALID_EMAIL": "Please check the email address.",
+    "NO_TELEGRAM": "This number has no Telegram account. Try signing in by email.",
+    "TOO_MANY_REQUESTS": "Too many requests. Please try again a little later.",
+    "INVALID_CODE": "The code is incorrect.",
+    "TOO_MANY_ATTEMPTS": "Too many attempts. Please request a new code.",
+    "CODE_EXPIRED": "This code is no longer valid. Please request a new one.",
+    "ACCOUNT_REMOVED": "This account has been removed.",
+    "UNAUTHORIZED": "Please sign in again.",
+    "SERVICE_UNAVAILABLE": "Something went wrong. Please try again."
+  },
+  "codeEmail": {
+    "subject": "Your Razom code: {code}",
+    "text": "Your code to sign in to Razom is {code}. It is valid for 2 minutes. If you didn't request it, you can ignore this email."
   }
 }
