@@ -35,6 +35,7 @@ Only these 13 names exist. "Yes" = required, "no" = must not be given.
 | `reported` | the user reported someone; the user ID is the reporter's | yes | yes | no |
 
 - `cancelled`, `venue_revealed` and `held` are about the whole breakfast: one event per breakfast.
+  The feature that records them makes sure of that, not `logEvent`.
 - A user who leaves after the 24 h check with a no-show gets two events: `left` and `no_show`.
 - The reported person is never stored in an event, because reports are confidential (FR-11.4).
 - Each feature spec says where its events are recorded. This spec only fixes names and fields.
@@ -63,10 +64,12 @@ change is saved and outside its database transaction, and awaits it.
 
 1. **Check.** The name is in the list, and the fields match its row in section 3. An ID is 1–64
    characters, only letters, digits, `_` and `-`. A rating is a whole number from 1 to 5.
+   `undefined` and `null` both mean "not given". A field that section 3 doesn't know, such as
+   `email`, makes the check fail. A value of the wrong type, such as `"4"` as a rating, too.
    TypeScript types enforce the name and fields too, so most mistakes fail before the code runs.
-2. **Save** one row. The database sets `occurred_at`.
+2. **Save** one row. The database sets `occurred_at`, the moment of saving.
 3. **Never disturb the caller.** The function returns nothing and never throws. It waits for
-   the database for at most 2 seconds.
+   the database for at most 2 seconds, so a user action can take that much longer in the worst case.
 
 | Situation | Saved | Server log |
 |---|---|---|
@@ -81,7 +84,8 @@ A lost event is not retried: the main tables stay the source of truth.
 
 ## 6. How the events answer the BRD objectives
 For the reviewer and for later reports; there is nothing to build here. An "attendance" is a
-different (user, breakfast) pair with `checked_in`.
+different (user, breakfast) pair with `checked_in`. Days and weeks are in Europe/Kyiv time, and a
+week starts on Monday.
 
 | Objective | Calculation |
 |---|---|
@@ -90,7 +94,7 @@ different (user, breakfast) pair with `checked_in`.
 | O3 Breakfasts held | Different breakfasts with `held` |
 | O4 No-show rate | Pairs with `no_show` ÷ pairs with `no_show` or `checked_in`, without cancelled breakfasts |
 | O5 Average rating | Average `rating` of `rated` events |
-| O6 Paid-launch threshold | Active users: different users with `joined` in the last 28 days. Joins held: (user, breakfast) pairs with `joined` whose breakfast has `held` ÷ all pairs with `joined`, per week of the join, counted once those breakfasts are over |
+| O6 Paid-launch threshold | Active users: different users with `joined` in the last 28 days. Joins held: (user, breakfast) pairs with `joined` whose breakfast has `held` ÷ all pairs with `joined`, per week of the join, counted once those breakfasts are over. Threshold: about 150 active users and at least 80% held, 4 weeks in a row (FR-16.2) |
 
 If an admin voids no-shows (FR-12.3), O4 will need one more event. The admin spec decides that.
 
@@ -99,16 +103,17 @@ If an admin voids no-shows (FR-12.3), O4 will need one more event. The admin spe
 
 - AC-13-1 (test): Given a valid event for each of the 13 names, when `logEvent` is called, then
   exactly one row is saved with that name and the given user ID, breakfast ID and rating, and
-  null for the fields that were not given.
+  null in the other columns.
 - AC-13-2 (test): Given a name that is not in the list, when `logEvent` is called, then nothing
   is saved and the log is exactly `Event rejected`.
-- AC-13-3 (test): For each of the 13 names, given a required field is missing or a "no" field is
-  present, when `logEvent` is called, then nothing is saved and the log is exactly
+- AC-13-3 (test, skipping the TypeScript types with a cast): For each of the 13 names, given a
+  required field is missing, a "no" field is present or an unknown field `email` is present, when `logEvent` is called, then nothing is saved and the log is exactly
   `Event rejected`.
 - AC-13-4 (test): Given an ID that is an email address, a phone number starting with `+`, a text
   with a space, an empty text or 65 characters long, when `logEvent` is called, then nothing is
-  saved and the log is exactly `Event rejected`.
-- AC-13-5 (test): Given a `rated` event with a rating of 0, 6 or 4.5, then nothing is saved and
+  saved and the log is exactly `Event rejected`. Given an ID of 1 or 64 allowed characters, then
+  the row is saved.
+- AC-13-5 (test): Given a `rated` event with a rating of 0, 6, 4.5 or the text `"4"`, then nothing is saved and
   the log is exactly `Event rejected`. Given 1 or 5, then the row is saved.
 - AC-13-6 (test): Given the database fails with an error that contains a connection string, when
   `logEvent` is called, then it finishes without throwing and the log is exactly
@@ -120,8 +125,8 @@ If an admin voids no-shows (FR-12.3), O4 will need one more event. The admin spe
   finishes without throwing, no connection is attempted and nothing is logged.
 - AC-13-9 (test): The `events` table in `src/db/schema.ts` has exactly the six columns of
   section 4, with those types and null rules.
-- AC-13-10 (test): The new migration file creates only the `events` table and changes or removes
-  nothing else.
+- AC-13-10 (test): The new migration file has one `CREATE TABLE` statement, for `events`, and no
+  `ALTER`, `DROP`, `INSERT`, `UPDATE` or `DELETE`.
 - AC-13-11 (manual): Given the PR is merged into `dev` and deployed, then the Vercel build log
   shows "Migrations applied", Neon shows an empty `events` table, and `/api/health` on dev still
   shows `{"database":"ok"}`.
