@@ -8,16 +8,18 @@ type Props = {
   locale: Locale;
   label: string;
   names: Record<Locale, string>;
+  shortNames: Record<Locale, string>;
 };
 
 function Links({
   locale,
   names,
+  shortNames,
   search,
-}: Pick<Props, "locale" | "names"> & { search: string }) {
+}: Omit<Props, "label"> & { search: string }) {
   const pathname = usePathname();
   return (
-    <ul className="flex gap-4">
+    <ul className="flex rounded-full bg-surface-sunken p-1">
       {locales.map((target) => (
         <li key={target}>
           <a
@@ -25,12 +27,13 @@ function Links({
             hrefLang={target}
             lang={target}
             aria-current={target === locale ? "true" : undefined}
-            className="underline aria-[current=true]:font-semibold aria-[current=true]:no-underline"
+            aria-label={`${shortNames[target]}, ${names[target]}`}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-[13px] font-bold text-ink-muted aria-[current=true]:bg-surface-raised aria-[current=true]:text-ink"
             onClick={() => {
               document.cookie = languageCookie(target);
             }}
           >
-            {names[target]}
+            {shortNames[target]}
           </a>
         </li>
       ))}
@@ -38,15 +41,15 @@ function Links({
   );
 }
 
-function WithQuery(props: Pick<Props, "locale" | "names">) {
+function WithQuery(props: Omit<Props, "label">) {
   return <Links {...props} search={useSearchParams().toString()} />;
 }
 
-export function LanguageSwitch({ locale, label, names }: Props) {
+export function LanguageSwitch({ label, ...rest }: Props) {
   return (
     <nav aria-label={label}>
-      <Suspense fallback={<Links locale={locale} names={names} search="" />}>
-        <WithQuery locale={locale} names={names} />
+      <Suspense fallback={<Links {...rest} search="" />}>
+        <WithQuery {...rest} />
       </Suspense>
     </nav>
   );

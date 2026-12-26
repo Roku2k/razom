@@ -1,0 +1,25 @@
+import type { ReactNode } from "react";
+import type { Locale } from "@/i18n/config";
+import { getTranslator } from "@/i18n/messages";
+import { LanguageSwitch } from "./language-switch";
+
+export const buttonClass =
+  "flex h-14 w-full items-center justify-center rounded-2xl bg-ink text-base font-bold text-on-ink";
+
+/** Shared page frame: switch top right, content at most 390 px wide, scrolls on low screens. */
+export function PageShell({ lang, children }: { lang: Locale; children: ReactNode }) {
+  const t = getTranslator(lang);
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col px-6 pt-6 pb-7">
+      <div className="flex justify-end">
+        <LanguageSwitch
+          locale={lang}
+          label={t("language.label")}
+          names={{ uk: t("language.uk"), en: t("language.en") }}
+          shortNames={{ uk: t("language.ukShort"), en: t("language.enShort") }}
+        />
+      </div>
+      {children}
+    </main>
+  );
+}
