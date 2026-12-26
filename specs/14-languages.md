@@ -35,8 +35,7 @@ Every screen built from now on works in Ukrainian and English from the start.
 
 ### 3.3 Texts
 - Texts live in `messages/uk.json` and `messages/en.json` with the same keys. Components
-  contain no visible text of their own, including `alt` and `aria-label`. The only exception
-  is the product name "Razom" as the logo's `alt`.
+  contain no visible text of their own, including `alt` and `aria-label`.
 - Library: `next-intl`, because Ukrainian needs several plural forms (1 місце, 2 місця,
   5 місць). If it can't keep the pages static with `cacheComponents` on, use
   `intl-messageformat` with the two files instead and say so in the PR.
@@ -47,7 +46,7 @@ they differ from the picture.
 
 From top to bottom, on one screen:
 1. The language switch, top right.
-2. The full logo from `specs/assets/razom-logo.svg`, 66 px high, centered in the free space.
+2. The full logo from `specs/assets/razom-logo.svg`, 78 px high (281 px wide), centered in the free space.
    Copy the file to `public/`; don't redraw it.
 3. The title (`h1`) and the sentence, centered.
 4. The Continue button, full width. It is a link to `/<lang>/sign-up`.
@@ -60,6 +59,7 @@ content the page scrolls; nothing overlaps.
 | `home.tabTitle` | Razom — сніданки з новими людьми в Одесі | Razom — breakfast with new people in Odesa |
 | `home.title` | Сніданки з новими людьми в Одесі | Breakfast with new people in Odesa |
 | `home.subtitle` | Невеликі компанії, спільні інтереси, одна кав'ярня у вихідний. | Small groups, shared interests, one café at the weekend. |
+| `home.logoAlt` | Razom | Razom |
 | `home.continue` | Продовжити | Continue |
 | `signUp.soonTitle` | Реєстрація скоро відкриється | Sign-up is opening soon |
 | `signUp.soonText` | Ми ще готуємо цю сторінку. | We're still working on this page. |
@@ -71,19 +71,24 @@ content the page scrolls; nothing overlaps.
 | `notFound.title` | Такої сторінки немає | This page doesn't exist |
 | `notFound.home` | На головну | Go to the home page |
 
-The switch shows "UA" and "EN" in both versions. For screen readers each link is named with
+The switch shows "UA" and "EN" in both versions. `language.label` is not visible: it is the
+`aria-label` of the switch. For screen readers each link is named with
 the short and the full name, for example "UA, Українська". The current one is marked with
 `aria-current="true"`.
 
 ### 3.5 "Coming soon" page
 `/<lang>/sign-up` shows `signUp.soonTitle` as the `h1`, `signUp.soonText` under it, and a link
-home with the text `notFound.home`. The browser tab shows `signUp.soonTitle`. The real sign-up
+home with the text `notFound.home`, styled as the button. The browser tab shows `signUp.soonTitle`. The real sign-up
 (RAZ-18) replaces this page.
+
+This page and the "not found" page have the language switch in the same place as the home page,
+and no logo. Their heading, text and link are centered in the free space. On both, the switch
+leads to the same path in the other language.
 
 ### 3.6 Look
 - **Font:** Manrope (Google Fonts, `latin` and `cyrillic`, weights 400 to 800) for the whole app.
   It replaces Geist, Geist Mono and the Arial rule in `globals.css`.
-- **Always light:** remove the dark-mode rule from `globals.css`. The logo has no version for
+- **Always light:** remove the dark-mode rule from `globals.css` and set `color-scheme: light`. The logo has no version for
   dark backgrounds.
 - Colors are CSS variables in `globals.css` with these names:
 
@@ -121,7 +126,8 @@ home with the text `notFound.home`. The browser tab shows `signUp.soonTitle`. Th
 
 **Pages**
 - AC-14-7 (test): When the home page is rendered in `uk` and in `en`, then it shows
-  `home.title`, `home.subtitle`, `home.continue` and `language.label` for that language.
+  `home.title`, `home.subtitle` and `home.continue` for that language, and the switch has
+  `language.label` as its `aria-label`.
 - AC-14-8 (test): When a page is rendered in `uk` or `en`, then `<html lang>` is `uk` or `en`,
   and the title in the browser tab of the home page is `home.tabTitle` in that language.
 - AC-14-9 (test): Given the home page in either language, then the switch shows "UA" and
@@ -135,10 +141,12 @@ home with the text `notFound.home`. The browser tab shows `signUp.soonTitle`. Th
 - AC-14-19 (test): When `/uk/sign-up` and `/en/sign-up` are rendered, then each shows the texts
   from 3.5 in its language and a link to `/uk` or `/en`, and the tab title is
   `signUp.soonTitle`.
-- AC-14-20 (test): Given the home page, then the logo is `razom-logo.svg` with the alternative
-  text "Razom", and the visible text of the page contains no other "Razom".
+- AC-14-23 (test): When the "coming soon" and the "not found" page are rendered, then each
+  shows the language switch and no logo.
+- AC-14-20 (test): Given the home page, then the logo is `razom-logo.svg` with `home.logoAlt` as
+  its alternative text, and the visible text of the page contains no other "Razom".
 - AC-14-21 (test): `globals.css` contains the five colors from 3.6 with these values and no
-  `prefers-color-scheme` rule.
+  `prefers-color-scheme` rule, and sets `color-scheme: light`.
 - AC-14-22 (manual): On a phone, `/uk` looks like the picture, also when the phone is in dark
   mode, and everything fits without sideways scrolling.
 
