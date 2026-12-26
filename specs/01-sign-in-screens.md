@@ -9,6 +9,9 @@
 
 IDs continue after those of 01-sign-in.md: criteria from AC-01-30, edge cases from EC-01-10.
 
+Where the picture and this text differ, the text wins. For example, the picture shows a phone number
+typed with spaces, but the app itself adds none.
+
 ## 1. Goal
 A person can sign up or sign in on their phone, with a code from Telegram or by email, stay
 signed in for 30 days and sign out.
@@ -27,8 +30,8 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
   `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age=2592000`. The JSON answer stays the same.
 - The function of section 4.4 there uses the `Authorization` header if the request has one, right
   or wrong. Otherwise it uses the cookie, with the same rule for the token (43 characters).
-- `/logout` accepts both in the same way. With 204 and 401 it also deletes the cookie; with 503 it
-  does not.
+- `/logout` accepts both in the same way. With 204 and 401 it also deletes the cookie, by
+  setting it empty with `Max-Age=0` and the same other properties; with 503 it does not.
 - The screens never save the token or show it, and ignore `accessToken` in the answer.
 
 ## 4. Pages
@@ -54,18 +57,24 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
 - Both pages use the page frame of spec 14 with the language switch, and have their own tab title:
   `signIn.tabTitle` and `account.title`, also in the 503 case.
 
+- `SameSite=Lax` keeps other sites from using the cookie for `POST`, `PATCH`, `PUT` and `DELETE`.
+  So no `GET` address may ever change data.
+
 ## 5. Steps on `/<lang>/sign-up`
 The address in the browser stays the same for all steps. The look is in the picture.
 
 ### 5.1 Phone (first step) and email
 - Back button (`signIn.back`) → the home page.
 - The bottom link switches between phone and email. What was typed in the other one is kept.
-- The phone field starts with `+380 ` and shows what the person types; the app adds no spaces. The keyboard is the phone keyboard; for email, the email
+- The phone field starts with `+380 ` and shows what the person types; the app adds no spaces.
+  `+380 ` is ordinary text: it can be changed or deleted, so a foreign number can be typed. An emptied
+  field stays empty, without a placeholder. The keyboard is the phone keyboard; for email, the email
   keyboard. The browser may fill both in (`autocomplete` `tel` and `email`).
 - **Send code**, or the Enter key, first cleans the value. An email only loses the whitespace around
   it and becomes lower case. In a phone number:
   1. all whitespace, `-`, `(` and `)` are removed;
-  2. then the first line of this table that fits is used, once:
+  2. then the first line of this table that fits the whole value is used, once. "9 digits" means
+     exactly 9, with nothing after them.
 
 | The value | Becomes | Example |
 |---|---|---|
@@ -136,7 +145,7 @@ The language switch reloads it too.
   errors are gone.
 - An abandoned flow stays in this tab's `sessionStorage` until the tab is closed. Accepted.
 - When the page opens, it continues from there. If the last code was sent more than 10 minutes
-  ago, it opens the phone or email step with the values filled in. Between 2 and 10 minutes the code itself has expired, but
+  ago, it opens the step where that code was requested, phone or email, with the values filled in. Between 2 and 10 minutes the code itself has expired, but
   the person sees where they were and can ask for a new one.
 - Everything is deleted after a successful sign-in.
 - If `sessionStorage` cannot be used, everything else still works.
@@ -206,7 +215,7 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
 - AC-01-33 (test): The page opens on the phone step. Switching to email and back keeps both typed
   values.
 - AC-01-34 (test): Each example in the table of 5.1, ` 050 123-45-67` and `+380 (50) 123 45 67`
-  request a code for the right number. `+380 `, `+38050123456` and an empty email show their error,
+  request a code for the right number. `+380 `, `+38050123456`, an empty phone and an empty email show their error,
   and nothing is requested. ` Anna-K@Example.com ` requests a code for `anna-k@example.com`.
 - AC-01-35 (test): A code request sends only `phone` or only `email`, and `Accept-Language` equal
   to the page language. While it runs, the button shows `signIn.sending` and a second press sends
@@ -223,8 +232,8 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
   typing one digit leaves only that digit, pasting `1234` leaves `1234`, and Backspace leaves an
   empty field; each removes the error. Two quick presses on **Continue** send one request.
 - AC-01-40 (test): The countdown shows 0:45 after 15 seconds. After 60 seconds the link appears.
-  A new code empties the field, restarts the countdown and shows `signIn.resent`. A 429 with
-  `retryAfter` 3900 shows 1:05:00.
+  A new code empties the field, restarts the countdown and shows `signIn.resent`. A 429 of
+  `/code` with `retryAfter` 3900 shows 1:05:00.
 - AC-01-41 (test): Back and `signIn.changePhone` return to the phone step with the number still in
   the field.
 - AC-01-42 (test): Given a code sent at 0 seconds and a reload at 20 seconds, then the code step
