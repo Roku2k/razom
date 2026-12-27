@@ -38,8 +38,8 @@ change the profile later.
 
 ## 4. Rules for all three steps
 - Top: back button, progress bar and `profile.step` ("1 of 3"). The language switch is only on
-  `/account`. Back goes to the step before; from step 1 to `/account`. It saves nothing: choices of
-  this step that were not saved are lost.
+  `/account`. Back goes to the step before; from step 1 to `/account`. It sends nothing. On steps 2
+  and 3, choices that were not saved are lost. The typed values of step 1 are kept in the browser (5.4).
 - The main button checks the values, saves with one `PATCH /me` and opens the next page. While it
   runs, the button shows `profile.saving` and a second press sends nothing.
 - A first check happens in the browser with the same rules and texts as in 02-profile.md, 4.1. The
@@ -92,7 +92,7 @@ the page: `profile.checkTitle`, the date in words (`14 травня 1993`, `14 M
 - `profile.checkNo`, the Escape key or a tap outside closes the panel, saves nothing and puts the
   focus in the birth date field.
 - The panel is a dialog for screen readers, and the focus stays inside it.
-- `profile.checkYes` can be pressed only once. If saving fails, the panel closes and the error is shown
+- While saving, `profile.checkYes` shows `profile.saving` and cannot be pressed again. If saving fails, the panel closes and the error is shown
   on the page.
 - The date in words comes from `Intl.DateTimeFormat` for `uk` and `en-GB` (day, long month, year),
   without `р.` at the end.
@@ -106,6 +106,7 @@ the page: `profile.checkTitle`, the date in words (`14 травня 1993`, `14 M
   400 ÷ shorter side, at most 1. Examples: 4032 × 3024 → 1080 × 810; 4000 × 1000 → 1600 × 400;
   600 × 500 stays.
 - The server uses the same formula (02-profile.md, section 5), so such a photo keeps its size.
+- Both sides are rounded to whole pixels with `Math.round`. Example: 4000 × 3001 → 1080 × 810.
 - The hidden data of the original, such as the location, therefore never leaves the phone.
 - While it runs, the circle shows `profile.photoSending`, a new photo cannot be chosen, and **Continue**
   waits: it can be pressed only when the upload has ended.
@@ -127,7 +128,8 @@ the page: `profile.checkTitle`, the date in words (`14 травня 1993`, `14 M
 Opening the camera can make a phone reload the page. The app therefore keeps the typed first name,
 birth date, gender and email in `sessionStorage` until the step is saved, the person signs out, or an
 answer is 401 or 403. They are kept together with the account's ID and are filled in again only for the
-same account; otherwise they are deleted. If `sessionStorage` cannot be used, everything else still works.
+same account; otherwise they are deleted. When kept values and saved values differ, the kept ones are shown, because
+they are what the person typed last; a saved birth date always wins. If `sessionStorage` cannot be used, everything else still works.
 
 ## 6. Step 2: interests
 - The five groups and 30 interests of 02-profile.md, section 7, in that order. Each interest is a
@@ -135,13 +137,15 @@ same account; otherwise they are deleted. If `sessionStorage` cannot be used, ev
 - `profile.count` shows how many are chosen. With 7 chosen, the others cannot be pressed until one is
   taken off.
 - **Continue** with fewer than 3 shows `fieldErrors.interests` above the button and sends nothing.
-- The interests are sent in the order they were chosen.
+- The interests are sent in the order they were chosen: first the saved ones, then new ones. One that is
+  taken off and chosen again goes to the end.
 
 ## 7. Step 3: icebreakers
 - `profile.jobLabel` with a field for at most 80 characters, and two cards, each with a question, a
   field for at most 120 characters and a counter such as `41 / 120`. No more can be typed; a longer
   pasted text is cut. A
-  character is one Unicode code point, as in 02-profile.md. The counter counts what is in the field, also
+  character is one Unicode code point, as in 02-profile.md. An error of the API for `jobLine` is shown
+  under its field, one for `icebreakers` under the second card. The counter counts what is in the field, also
   spaces at the ends.
 - The cards start with the saved answers in their order, and then with the first questions of
   02-profile.md, section 7, that are not on the other card.
@@ -172,7 +176,7 @@ The button `account.finish` opens step 1 if one of the first two rows is missing
 - **Sign out** works as in 01-sign-in-screens.md, section 4.
 - **Language:** if the saved `language` differs from the language of the page, the app sends
   `PATCH /me` with the page's language when `/account` opens. The person sees nothing of it, whatever the
-  answer is. Somebody who never opens `/account` keeps the old value; accepted. The page address always decides which language is shown.
+  answer is, also 401. Somebody who never opens `/account` keeps the old value; accepted. The page address always decides which language is shown.
 
 ## 9. Changes to the server
 **Photos:** the size formula of 5.3, instead of only "at most 1080 px on the longer side".
@@ -263,9 +267,11 @@ replaced in tests; the calculation of the size is a separate function with its o
 - AC-02-33 (test): Typing `14051993`, `14.05.1993` and `14.5.1993` each shows `14.05.1993`; `a`, `-` and
   a 9th digit are ignored. From `14.05`, Backspace gives `14.0` and then `14`. `PATCH` gets
   `1993-05-14`.
-- AC-02-34 (test): With the clock at 27 December 2026: an empty form shows the four texts for an account
-  with Telegram and sends nothing; `31.02.1993` and `14.05` show `fieldErrors.birthDate`; `28.12.2006`
-  shows `fieldErrors.age`; the first wrong field gets the focus.
+- AC-02-34 (test): With the clock at 27 December 2026: an empty form of a Telegram account
+  shows `fieldErrors.firstName`, `fieldErrors.birthDate`, `fieldErrors.gender` and
+  `errors.INVALID_EMAIL` and sends nothing; `31.02.1993` and `14.05` show `fieldErrors.birthDate`; `28.12.2006`
+  and `27.12.1980` show `fieldErrors.age`; `27.12.2006` and `28.12.1980` open the panel; changing a field
+  removes its error; the first wrong field gets the focus.
 - AC-02-35 (test): With right values, **Continue** opens the panel with the date in words and the age,
   and sends nothing yet. `checkYes`, pressed twice, sends one `PATCH` and opens step 2: with first name,
   birth date, gender and email for a Telegram account, without email for an email account. `checkNo`,
@@ -273,11 +279,12 @@ replaced in tests; the calculation of the size is a separate function with its o
   inside the panel. After a 500 the panel is closed and the error is on the page. The age 21,
   33 and 25 gives `21 рік`, `33 роки`, `25 років`.
 - AC-02-36 (test): With a saved birth date there is no panel, also when the person is 46. Without a photo, step 1 can be saved.
-- AC-02-37 (test, one case per row): The answers in the table of section 4 show what it says, on all
-  three steps. While saving, a second press sends nothing.
+- AC-02-37 (test, one case per row): The answers in the table of section 4 show what it says, on each
+  step where they can happen (`BIRTHDATE_LOCKED` and `EMAIL_LOCKED` only on step 1). Every `PATCH` and
+  `PUT` has `Accept-Language` equal to the page language. While saving, a second press sends nothing.
 - AC-02-38 (test): The size function of the browser gives the three examples of 5.3, and 3024 × 4032 →
   810 × 1080. The server stores a 4000 × 1000 picture as 1600 × 400 and does not change the size of a
-  1600 × 400 one.
+  1600 × 400 one. 4000 × 3001 gives 1080 × 810.
 - AC-02-39 (test): Choosing a photo sends one JPEG in the field `photo`. While it runs, the text is
   shown and **Continue** cannot be pressed. After 200 the new address is shown in the circle.
 - AC-02-40 (test, one case per row): The situations in the table of 5.3 show what it says. The old photo
@@ -301,7 +308,8 @@ replaced in tests; the calculation of the size is a separate function with its o
   right step.
 - AC-02-48 (test): Opening `/en/account` with the saved language `uk` sends one `PATCH` with
   `{"language": "en"}`; with `en` saved, nothing. If it fails, the page stays as it is.
-- AC-02-49 (test): Back goes to the step before, and from step 1 to `/account`, without a request.
+- AC-02-49 (test): Back goes to the step before, and from step 1 to `/account`, without a request. After
+  coming back to step 1 the typed values are there, also when others are saved.
 - AC-02-50 (test): Every field is found by its label, each error is linked to its field, chips have
   `aria-pressed`, and the panel has `role="dialog"` with its title as the name.
 - AC-02-51 (test): A name, job line or answer with `<b>x</b>` is shown as text, never as HTML.
@@ -309,7 +317,9 @@ replaced in tests; the calculation of the size is a separate function with its o
   too. In an email it gives 400: `INVALID_EMAIL` in `/auth/code` and `/auth/verify`, and its text under
   `email` in `fields` of `PATCH /me`.
 - AC-02-53 (manual): At 360 and 390 px wide, in both languages: (a) the elements and their order as in
-  the picture, (b) the colors, (c) no sideways scrolling, (d) the panel fits on the screen.
+  the picture, (b) the yellow for chosen chips and gender,
+  progress and marks, and red for errors, (c) no sideways scrolling, (d) the panel fits on the screen, (e) buttons, chips and links at
+  least 44 px high.
 - AC-02-54 (manual): Valerii fills in his whole profile on his phone on dev, with one photo from the
   camera and one from the gallery, sees it on `/account`, changes the interests and signs out.
 
@@ -338,6 +348,6 @@ replaced in tests; the calculation of the size is a separate function with its o
 
 ## 15. Success metrics
 - Primary: AC-02-54 passes.
-- After launch: at least 60% of new accounts complete the profile within a day, measured by
-  `code_verified` and `profile_completed`.
+- After launch: at least 60% of new accounts complete the profile within a day: users with
+  `profile_completed` at most 24 hours after their first `code_verified`.
 - Guardrail: signing in and out works as before.

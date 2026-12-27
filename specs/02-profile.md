@@ -285,8 +285,8 @@ the test with `sharp`; no photos of real people in the repo.
 ## 11. Edge cases
 - EC-02-1: Somebody uploads a picture without a face, or of someone else → accepted; other users can
   report it (F-11).
-- EC-02-2: The email has a typo → reminders don't arrive. The person sees the address in the profile
-  and can change it. Accepted for the MVP.
+- EC-02-2: The email has a typo → reminders don't arrive. The person sees the address in step 1 of
+  the profile and can change it. Accepted for the MVP.
 - EC-02-3: A user turns 46 → nothing changes (FR-02.2). Covered by AC-02-7.
 - EC-02-4: Two photos are uploaded at the same moment → the last one saved stays; one row (AC-02-18).
 - EC-02-5: The person chose the wrong birth date → support corrects it by hand (FR-02.3).
