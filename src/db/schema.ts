@@ -2,7 +2,10 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   check,
+  customType,
+  date,
   index,
+  jsonb,
   pgTable,
   smallint,
   text,
@@ -10,6 +13,11 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+  fromDriver: (value) => Buffer.from(value),
+});
 
 /** One row per funnel step (spec 13). No free-text column on purpose: no personal data. */
 export const events = pgTable("events", {
@@ -31,8 +39,22 @@ export const users = pgTable(
     email: text("email"),
     removedAt: timestamp("removed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Profile (spec 02, section 8).
+    firstName: text("first_name"),
+    birthDate: date("birth_date", { mode: "string" }),
+    gender: text("gender"),
+    interests: text("interests").array().notNull().default(sql`'{}'::text[]`),
+    jobLine: text("job_line"),
+    icebreakers: jsonb("icebreakers")
+      .$type<{ questionId: string; answer: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    language: text("language").notNull().default("uk"),
+    profileCompletedAt: timestamp("profile_completed_at", { withTimezone: true }),
   },
   (t) => [
+    check("users_gender_check", sql`${t.gender} in ('female', 'male')`),
+    check("users_language_check", sql`${t.language} in ('uk', 'en')`),
     uniqueIndex("users_email_unique")
       .on(t.email)
       .where(sql`${t.signInMethod} = 'email'`),
@@ -75,4 +97,15 @@ export const sessions = pgTable("sessions", {
     .references(() => users.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+/** One small JPEG per user (spec 02, section 8). The sign-in check must never read `data`. */
+export const photos = pgTable("photos", {
+  id: uuid("id").primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  data: bytea("data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

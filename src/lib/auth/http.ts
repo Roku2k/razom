@@ -12,7 +12,13 @@ export type ErrorCode =
   | "CODE_EXPIRED"
   | "ACCOUNT_REMOVED"
   | "UNAUTHORIZED"
-  | "SERVICE_UNAVAILABLE";
+  | "SERVICE_UNAVAILABLE"
+  | "BIRTHDATE_LOCKED"
+  | "EMAIL_LOCKED"
+  | "IMAGE_TOO_SMALL"
+  | "FILE_TOO_LARGE"
+  | "UNSUPPORTED_FORMAT"
+  | "NOT_FOUND";
 
 const STATUS: Record<ErrorCode, number> = {
   VALIDATION_ERROR: 400,
@@ -26,13 +32,21 @@ const STATUS: Record<ErrorCode, number> = {
   ACCOUNT_REMOVED: 403,
   UNAUTHORIZED: 401,
   SERVICE_UNAVAILABLE: 503,
+  BIRTHDATE_LOCKED: 409,
+  EMAIL_LOCKED: 409,
+  IMAGE_TOO_SMALL: 400,
+  FILE_TOO_LARGE: 413,
+  UNSUPPORTED_FORMAT: 415,
+  NOT_FOUND: 404,
 };
+
+type Extra = { retryAfter?: number; attemptsLeft?: number; fields?: Record<string, string> };
 
 /** Thrown inside a handler to stop with this answer. */
 export class ApiError extends Error {
   constructor(
     readonly code: ErrorCode,
-    readonly extra: { retryAfter?: number; attemptsLeft?: number } = {},
+    readonly extra: Extra = {},
   ) {
     super(code);
   }
@@ -52,7 +66,7 @@ export function jsonResponse(body: unknown, status = 200): Response {
 export function errorResponse(
   code: ErrorCode,
   locale: Locale,
-  extra: { retryAfter?: number; attemptsLeft?: number } = {},
+  extra: Extra = {},
 ): Response {
   const message = getTranslator(locale)(`errors.${code}`);
   return jsonResponse({ error: { code, message, ...extra } }, STATUS[code]);
@@ -72,8 +86,14 @@ export class NotConfiguredError extends Error {}
  * Turns any thrown value into the answer, with exactly one log line for failures that
  * have none yet. Never logs the text of an exception.
  */
-export function failureResponse(error: unknown, locale: Locale, log: (m: string) => void): Response {
+export function failureResponse(
+  error: unknown,
+  locale: Locale,
+  log: (m: string) => void,
+  /** Replaces both fixed lines, for features with their own (spec 02: `Profile request failed`). */
+  failedLine?: string,
+): Response {
   if (error instanceof ApiError) return errorResponse(error.code, locale, error.extra);
-  log(error instanceof NotConfiguredError ? LOG_NOT_CONFIGURED : LOG_FAILED);
+  log(failedLine ?? (error instanceof NotConfiguredError ? LOG_NOT_CONFIGURED : LOG_FAILED));
   return errorResponse("SERVICE_UNAVAILABLE", locale);
 }
