@@ -67,9 +67,8 @@ change the profile later.
   the browser brings a page back from its memory (`pageshow` with `persisted` true), the app calls
   `location.reload()` once. The `Cache-Control` header of the four pages contains `no-store`, so
   that the browser does not keep a copy of them either. A saved step then shows the saved values, with the panel
-  of 5.2 closed. Values typed in step 1 after it was saved are newer and win, except the birth date (5.4).
-  For values that were not saved, the same rules apply as for the back button of the page: step 1 keeps
-  them (5.4), steps 2 and 3 lose them.
+  of 5.2 closed. For values that were not saved, the same rules apply as for the back button of the page:
+  step 1 keeps them, also when they were typed after an earlier save (5.4); steps 2 and 3 lose them.
 - Everything fits on a screen 360 px wide without scrolling sideways, and buttons, chips and links are
   at least 44 px high.
 
@@ -138,9 +137,11 @@ the page: `profile.checkTitle`, the date in words (`14 травня 1993`, `14 M
 ### 5.4 Coming back to the page
 Opening the camera can make a phone reload the page. The app therefore keeps the typed first name,
 birth date, gender and email in `sessionStorage` until the step is saved, the person signs out, or an
-answer is 401 or 403. They are kept together with the account's ID and are filled in again only for the
+answer is 401 or 403. After saving, nothing is kept until the person changes a field of step 1 again; from
+then on the values of the step are kept as before. They are kept together with the account's ID and are filled in again only for the
 same account; otherwise they are deleted. When kept values and saved values differ, the kept ones are shown, because
-they are what the person typed last; a saved birth date always wins. If `sessionStorage` cannot be used, everything else still works.
+they are what the person typed last. This is so for the first name, the gender and, if it is on the page,
+the email, also when a field was emptied. A saved birth date always wins. If `sessionStorage` cannot be used, everything else still works.
 
 ## 6. Step 2: interests
 - The five groups and 30 interests of 02-profile.md, section 7, in that order. Each interest is a
@@ -335,9 +336,12 @@ replaced in tests; the calculation of the size is a separate function with its o
 - AC-02-54 (manual): Valerii fills in his whole profile on his phone on dev, with one photo from the
   camera and one from the gallery, sees it on `/account`, changes the interests and signs out.
 - AC-02-55 (test): On each of the four pages, `pageshow` with `persisted` true calls `location.reload()`
-  exactly once, and with `persisted` false not at all. Step 1, opened again after
-  saving, shows the saved values and the locked birth date, without the panel. With a first name typed
-  after saving, it shows the typed one.
+  exactly once, and with `persisted` false not at all. Then, for a Telegram account:
+  step 1 is saved with the first name `Olena`, and `sessionStorage` has no values of the step. Step 1,
+  rendered again with the saved profile, shows the saved values and the locked birth date, without the
+  panel. The first name is changed to `Zorianna`, the other gender is chosen and another email is typed,
+  without saving. Step 1, rendered again with the same saved profile, shows these three new values and the
+  saved, locked birth date.
 - AC-02-56 (test): While all three steps are filled in and saved, also with a 400 and a 500 answer, no
   page address and no call of any `console` method contains the first name, birth date (as typed or as
   sent), email, job line or an answer. The test uses values that cannot be part of an address by
