@@ -51,10 +51,10 @@ change the profile later.
 | Answer of `PATCH /me` | What the person sees |
 |---|---|
 | 200 | the next page |
-| 400 with `fields` | each text under its field |
+| 400 with `fields` | each text under its field; fields that are not on the page are ignored |
 | 409 `BIRTHDATE_LOCKED` or `EMAIL_LOCKED` | the error's text under that field |
 | 401, 403 | the app opens `/<lang>/sign-up` |
-| anything else, also 400 without `fields`, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` above the button |
+| anything else, also 400 without `fields` or only with fields that are not on the page, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` above the button |
 
 - Changing a field removes its error. The first field with an error gets the focus.
 - Every request sets `Accept-Language` as in 01-sign-in-screens.md, section 6. The texts in
@@ -69,6 +69,9 @@ change the profile later.
   that the browser does not keep a copy of them either. A saved step then shows the saved values, with the panel
   of 5.2 closed. For values that were not saved, the same rules apply as for the back button of the page:
   step 1 keeps them, also when they were typed after an earlier save (5.4); steps 2 and 3 lose them.
+- New colors in `globals.css`: `--sun` `#FFC42E` (progress bar, chosen chips and gender, done marks) and
+  `--sun-soft` `#FFF8E6` (photo circle and icebreaker cards). Errors use `--danger` of
+  01-sign-in-screens.md, section 6.
 - Everything fits on a screen 360 px wide without scrolling sideways, and buttons, chips and links are
   at least 44 px high.
 
@@ -85,7 +88,8 @@ change the profile later.
   5th: `14`, `14.0`, `14.05`, `14.05.1`. A dot typed after one digit of the day or month puts a `0`
   before it: `14.5.1993` becomes `14.05.1993`. Any other dot and all other characters are ignored.
   Backspace at the end removes the last digit, together with a dot in front of it. After a change in the
-  middle or a paste, the same rules are applied to the whole text.
+  middle or a paste, the same rules are applied to the whole text. A deletion in the middle can therefore
+  add a `0`: `14.05.1993` without the `4` becomes `01.05.1993` (EC-02-17).
 - `PATCH` has all fields of this step: first name, gender, and if they are on the page and not locked,
   birth date and email.
 - All of them are required. The photo is not: a person can continue without it.
@@ -120,7 +124,8 @@ the page: `profile.checkTitle`, the date in words (`14 травня 1993`, `14 M
 - The hidden data of the original, such as the location, therefore never leaves the phone.
 - While it runs, the circle shows `profile.photoSending`, a new photo cannot be chosen, and **Continue**
   waits: it can be pressed only when the upload has ended.
-- Success: the new photo in the circle, `profile.photoDone` and `profile.photoChange`.
+- Success: the new photo in the circle, `profile.photoDone` and `profile.photoChange`. A photo that was
+  saved earlier is shown in the same way when the page opens.
 
 | Situation | Text under the photo |
 |---|---|
@@ -330,8 +335,8 @@ replaced in tests; the calculation of the size is a separate function with its o
   too. In an email it gives 400: `INVALID_EMAIL` in `/auth/code` and `/auth/verify`, and its text under
   `email` in `fields` of `PATCH /me`.
 - AC-02-53 (manual): At 360 and 390 px wide, in both languages: (a) the elements and their order as in
-  the picture, (b) the yellow for chosen chips and gender,
-  progress and marks, and red for errors, (c) no sideways scrolling, (d) the panel fits on the screen, (e) buttons, chips and links at
+  the picture, (b) `--sun` for chosen chips and gender,
+  progress and marks, and `--danger` for errors, (c) no sideways scrolling, (d) the panel fits on the screen, (e) buttons, chips and links at
   least 44 px high.
 - AC-02-54 (manual): Valerii fills in his whole profile on his phone on dev, with one photo from the
   camera and one from the gallery, sees it on `/account`, changes the interests and signs out.
@@ -361,6 +366,8 @@ replaced in tests; the calculation of the size is a separate function with its o
   step takes one press.
 - EC-02-16: The person presses the browser's own back button after saving a step → the step opens with
   the saved values (AC-02-55).
+- EC-02-17: The person deletes a digit in the middle of the birth date → a `0` may appear that they did not
+  type (5.1). They see the date in the field and in the panel before it is saved. Accepted; no extra test.
 
 ## 13. States
 | Profile | `/account` shows |
