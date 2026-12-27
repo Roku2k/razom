@@ -38,7 +38,7 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
 | Address | Who | What |
 |---|---|---|
 | `/<lang>/sign-up` | everyone | the steps of section 5; replaces the "coming soon" page |
-| `/<lang>/account` | signed in | `account.title` as the `h1`, `account.text` and the button `account.signOut` |
+| `/<lang>/account` | signed in | the profile; see 02-profile-screens.md, section 8. It has the button `account.signOut` |
 
 - **Who sees what:** the server decides before showing the page, with the function of 01-sign-in.md 4.4:
 
@@ -46,16 +46,16 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
 |---|---|---|
 | the account | sends to `/<lang>/account` | shows the page |
 | `UNAUTHORIZED` or `ACCOUNT_REMOVED` | shows the steps | sends to `/<lang>/sign-up` |
-| `SERVICE_UNAVAILABLE` | shows the steps | shows `errors.SERVICE_UNAVAILABLE` instead of the title, text and button |
+| `SERVICE_UNAVAILABLE` | shows the steps | shows only `errors.SERVICE_UNAVAILABLE` |
 
 - A removed person can therefore never be sent back and forth. The old cookie stays until the next
   sign-in or sign-out; it opens nothing.
-- After a correct code the app opens `/<lang>/account`, for new and returning people. The profile
-  screens (RAZ-21) replace this page.
+- After a correct code the app opens `/<lang>/profile/about` for new people and `/<lang>/account` for
+  returning people (02-profile-screens.md, section 3).
 - **Sign out** calls `/logout`; while it runs, the button cannot be pressed. With 204 or 401 it opens `/<lang>`. Otherwise it shows
   `errors.SERVICE_UNAVAILABLE` above the button.
 - Both pages use the page frame of spec 14 with the language switch, and have their own tab title:
-  `signIn.tabTitle` and `account.title`, also in the 503 case.
+  `signIn.tabTitle` and `account.tabTitle`, also in the 503 case.
 
 - `SameSite=Lax` keeps other sites from using the cookie for `POST`, `PATCH`, `PUT` and `DELETE`.
   So no `GET` address may ever change data.
@@ -130,7 +130,7 @@ The address in the browser stays the same for all steps. The look is in the pict
 
 | Answer of `/verify` | What the person sees |
 |---|---|
-| 200 | the account page |
+| 200 | the page of section 4: step 1 of the profile for a new person, otherwise the account page |
 | 400 `INVALID_CODE` | `signIn.wrongCode` with `attemptsLeft`, red boxes. The digits stay, all selected, with the focus in the field. The first change removes the error and the red color: a typed or pasted digit replaces them all, Backspace deletes them all. Tapping the boxes changes nothing |
 | 410 `CODE_EXPIRED`, 429 `TOO_MANY_ATTEMPTS`, 403 `ACCOUNT_REMOVED` | the error's text. The field is emptied, and the field and **Continue** cannot be used until a new code is sent |
 | anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE`. The digits stay, and the person can press **Continue** again |
@@ -155,7 +155,8 @@ The language switch reloads it too.
 - If `sessionStorage` cannot be used, everything else still works.
 
 ## 6. Rules for all steps
-- Error texts come from the message files by the error's code, not from the API's `message`.
+- Error texts come from the message files by the error's code, not from the API's `message`. (The
+  profile steps also use the API's texts in `fields`; see 02-profile-screens.md.)
 - Every request, also `/verify` and `/logout`, sets `Accept-Language` to exactly `uk` or `en`, the language of the page.
 - A countdown looks like `0:45`, or `1:05:00` from one hour. It is calculated from the clock, so
   it stays right after the phone was locked.
@@ -201,8 +202,6 @@ The language switch reloads it too.
 | `signIn.wrongCode` | Неправильний код. Залишилося спроб: {count}. | The code is incorrect. Attempts left: {count}. |
 | `signIn.changePhone` | Змінити номер | Change number |
 | `signIn.changeEmail` | Змінити пошту | Change email |
-| `account.title` | Ви увійшли | You're signed in |
-| `account.text` | Профіль скоро з'явиться. | Your profile is coming soon. |
 | `account.signOut` | Вийти | Sign out |
 
 ## 8. Acceptance criteria
@@ -214,8 +213,7 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
 - AC-01-31 (test): No header and a valid cookie → the account. A wrong header and a valid cookie,
   no header and a wrong cookie, or neither → `UNAUTHORIZED`.
 - AC-01-32 (test): Every cell of the "who sees what" table in section 4 happens as
-  described, in both languages, with one case for `ACCOUNT_REMOVED`. The account page shows its
-  three texts, and both pages have their tab titles.
+  described, in both languages, with one case for `ACCOUNT_REMOVED`. Both pages have their tab titles.
 - AC-01-33 (test): The page opens on the phone step. Switching to email and back keeps both typed
   values.
 - AC-01-34 (test): Each example in the table of 5.1, ` 050 123-45-67` and `+380 (50) 123 45 67`
@@ -255,7 +253,7 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
 - AC-01-48 (test): The code step shows `+380501234567` as `+380 50 123 45 67` and `+447700900123`
   unchanged, in an element that does not wrap, and an email in lower case.
 - AC-01-49 (test): `/verify` and `/logout` are called with `Accept-Language` equal to the page
-  language. During a full sign-in the page address does not change until the account page opens,
+  language. During a full sign-in the page address does not change until the next page opens,
   and no call of `console.log`, `info`, `warn` or `error` contains the phone, email, code or token.
 - AC-01-50 (test): `globals.css` has the three new colors with these values.
 - AC-01-46 (manual): At 360 and 390 px wide, in both languages, each step is checked for:
@@ -292,10 +290,10 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
 |---|---|
 | Phone | email (link or card), code (200 or a code still waiting), home (back) |
 | Email | phone (link), code (200 or a code still waiting), home (back) |
-| Code | phone or email (back or link), account page (200) |
+| Code | phone or email (back or link), step 1 of the profile or the account page (200) |
 
 ## 11. Out of scope
-- Profile screens (RAZ-21) and the signed-in home page.
+- Profile screens (02-profile-screens.md) and the signed-in home page.
 - Changing the number or email of an existing account (FR-01.6).
 - Terms and a privacy policy. They are needed before real users join.
 - Production: there is no database and there are no keys yet, so sending a code there would show

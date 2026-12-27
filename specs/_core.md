@@ -65,7 +65,8 @@ so they can meet new people offline.
 - **Privacy:** member names are not shown when leaving a group; only when reporting.
 - **Languages:** Ukrainian and English. New users see Ukrainian until they switch. Every text a
   user can see comes from the message files in both languages, never from the code (spec 14).
-  One exception: the sign-in message in Telegram, which Telegram writes itself (spec 01).
+  Two exceptions: the sign-in message in Telegram, which Telegram writes itself (spec 01), and dates,
+  times and numbers, which the standard `Intl` formatter writes in the language of the page.
 
 ## 5. Main entities
 

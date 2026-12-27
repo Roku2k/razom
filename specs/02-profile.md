@@ -42,12 +42,14 @@ RAZ-21.
 The body is a JSON object with one or more of the fields below. Fields that are not sent stay as
 they are. Other fields are ignored. All or nothing: with any error, nothing is saved.
 
-"Tidied" means: the text is normalized to Unicode NFC, then every run of whitespace, also line breaks, becomes one space, and spaces at both
-ends are removed. Lengths are counted in characters after that, not in bytes.
+"Tidied" means: control characters (Unicode Cc) that are not whitespace and lone surrogates are
+removed, the text is normalized to Unicode NFC, then every run of whitespace, also line breaks, becomes one space, and spaces at both
+ends are removed. A character is one Unicode code point, and lengths are
+counted after tidying. Whitespace is what `\s` matches in JavaScript.
 
 | Field | Allowed | Text in `fields` if not |
 |---|---|---|
-| `firstName` | tidied, 1–50 characters; starts with a letter; only letters of any alphabet and their accents, spaces and `'` `’` `ʼ` `-` `.` | `fieldErrors.firstName` |
+| `firstName` | tidied, 1–50 characters; starts with a letter; only letters of any alphabet (`\p{L}`) and their accents (`\p{M}`), spaces and `'` `’` `ʼ` `-` `.` | `fieldErrors.firstName` |
 | `birthDate` | a real date as `YYYY-MM-DD`, not in the future | `fieldErrors.birthDate` |
 | | an age of 20 to 45 today, both included | `fieldErrors.age` |
 | `gender` | `female` or `male` | `fieldErrors.gender` |
@@ -94,7 +96,9 @@ never from its name or `Content-Type`.
 | 5 | All good | 200 `{"photoUrl": "/api/v1/photos/<id>"}` |
 
 The server makes a new picture with `sharp`, which becomes a direct dependency: turned upright as
-the hidden data says, at most 1080 px on the longer side, never enlarged and never cropped,
+the hidden data says, never enlarged and never cropped, made smaller by the larger one of 1080 ÷ longer
+side and 400 ÷ shorter side, both sides rounded with `Math.round` (4000 × 1000 becomes 1600 × 400, and
+4000 × 3001 becomes 1080 × 810),
 transparent parts white, only the first frame of an animation, JPEG with quality 82. The new file
 has no hidden data (EXIF, GPS, XMP, IPTC). The original is never stored.
 
@@ -282,8 +286,8 @@ the test with `sharp`; no photos of real people in the repo.
 ## 11. Edge cases
 - EC-02-1: Somebody uploads a picture without a face, or of someone else → accepted; other users can
   report it (F-11).
-- EC-02-2: The email has a typo → reminders don't arrive. The person sees the address in the profile
-  and can change it. Accepted for the MVP.
+- EC-02-2: The email has a typo → reminders don't arrive. The person sees the address in step 1 of
+  the profile and can change it. Accepted for the MVP.
 - EC-02-3: A user turns 46 → nothing changes (FR-02.2). Covered by AC-02-7.
 - EC-02-4: Two photos are uploaded at the same moment → the last one saved stays; one row (AC-02-18).
 - EC-02-5: The person chose the wrong birth date → support corrects it by hand (FR-02.3).

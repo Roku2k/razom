@@ -249,7 +249,7 @@ paths:
       description: |
         Accepted formats: JPG, PNG, WebP. Max 4 MB. Min 400 x 400 px.
         The app shrinks larger photos, and converts HEIC, before sending them.
-        The server resizes the photo to at most 1080 px, converts it to JPEG and removes all hidden data (including location).
+        The server makes large photos smaller (about 1080 px on the longer side), converts it to JPEG and removes all hidden data (including location).
       requestBody:
         required: true
         content:

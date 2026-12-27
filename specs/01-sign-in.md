@@ -22,7 +22,8 @@ This spec has no screens; they come in RAZ-18.
 - **Flow:** `telegram` (phone) or `email`.
 - **Phone:** must match `^\+[1-9]\d{7,14}$`. The server does not repair other formats.
 - **Email:** whitespace around it is removed and it becomes lower case. Then it must match
-  `^[^\s@]+@[^\s@]+\.[^\s@]+$` and have at most 254 characters.
+  `^[^\s@]+@[^\s@]+\.[^\s@]+$`, have at most 254 characters and no control characters or lone
+  surrogates.
 - **Request language:** `en` only if the `Accept-Language` header is exactly `en`
   (lower case, no spaces), otherwise `uk`.
   The app always sets this header itself, to `uk` or `en`, the language of the page the person is
