@@ -97,7 +97,8 @@ never from its name or `Content-Type`.
 
 The server makes a new picture with `sharp`, which becomes a direct dependency: turned upright as
 the hidden data says, never enlarged and never cropped, made smaller by the larger one of 1080 ÷ longer
-side and 400 ÷ shorter side (so 4000 × 1000 becomes 1600 × 400),
+side and 400 ÷ shorter side, both sides rounded with `Math.round` (4000 × 1000 becomes 1600 × 400, and
+4000 × 3001 becomes 1080 × 810),
 transparent parts white, only the first frame of an animation, JPEG with quality 82. The new file
 has no hidden data (EXIF, GPS, XMP, IPTC). The original is never stored.
 

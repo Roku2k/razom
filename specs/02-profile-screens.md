@@ -7,7 +7,8 @@
 **FRS item:** F-02 (FR-02.1 to FR-02.6)
 **Jira:** RAZ-21
 
-IDs continue after those of 02-profile.md: criteria from AC-02-30, edge cases from EC-02-10.
+IDs continue after those of 02-profile.md with a gap on purpose: criteria from AC-02-30, edge cases from
+EC-02-10.
 Where the picture and this text differ, the text wins.
 
 ## 1. Goal
@@ -52,7 +53,7 @@ change the profile later.
 | 400 with `fields` | each text under its field |
 | 409 `BIRTHDATE_LOCKED` or `EMAIL_LOCKED` | the error's text under that field |
 | 401, 403 | the app opens `/<lang>/sign-up` |
-| anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` above the button |
+| anything else, also 400 without `fields`, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` above the button |
 
 - Changing a field removes its error. The first field with an error gets the focus.
 - Every request sets `Accept-Language` as in 01-sign-in-screens.md, section 6. The texts in
@@ -70,13 +71,14 @@ change the profile later.
 |---|---|
 | First name | `autocomplete="given-name"` |
 | Birth date | text field, number keyboard, always day, month, year; see below. `profile.birthDateHint` under it |
-| Gender | two buttons, none chosen at first |
-| Email | only for accounts that signed in with Telegram; email keyboard, `autocomplete="email"` |
+| Gender | two buttons, none chosen at first; pressing the other one changes it, and it cannot be taken off again |
+| Email | only if `signInMethod` is `telegram`; email keyboard, `autocomplete="email"` |
 
 - **Typing the birth date:** the app keeps the digits, at most 8, and puts a dot before the 3rd and the
   5th: `14`, `14.0`, `14.05`, `14.05.1`. A dot typed after one digit of the day or month puts a `0`
   before it: `14.5.1993` becomes `14.05.1993`. Any other dot and all other characters are ignored.
-  Backspace at the end removes the last digit, together with a dot in front of it.
+  Backspace at the end removes the last digit, together with a dot in front of it. After a change in the
+  middle or a paste, the same rules are applied to the whole text.
 - `PATCH` has all fields of this step: first name, gender, and if they are on the page and not locked,
   birth date and email.
 - All of them are required. The photo is not: a person can continue without it.
@@ -179,7 +181,8 @@ The button `account.finish` opens step 1 if one of the first two rows is missing
   answer is, also 401. Somebody who never opens `/account` keeps the old value; accepted. The page address always decides which language is shown.
 
 ## 9. Changes to the server
-**Photos:** the size formula of 5.3, instead of only "at most 1080 px on the longer side".
+**Photos:** the server built in RAZ-20 makes the longer side at most 1080 px. It gets the size formula of
+5.3, which 02-profile.md, section 5, now describes.
 
 **Control characters:** before this spec, a character such as U+0000 in a text gave 503. The rule in
 02-profile.md, 4.1: "tidied" also removes control characters (Unicode category Cc) that are not whitespace, and lone
