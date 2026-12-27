@@ -94,9 +94,13 @@ change the profile later.
     digit is missing, the later digits move one place to the left.
   - Backspace right after a dot and Delete right before a dot remove nothing. The cursor steps over the dot;
     only this Delete puts it after a dot.
-  - A digit that would be the 9th is ignored, wherever it is typed or pasted.
-  - A dot typed in the middle is ignored. It can add a `0` only at the end of the text.
-  - After a paste, only the dots in the pasted text can add a `0`. A date filled in by the browser counts as
+  - Digits are `0` to `9`. First the selected text is removed, then the new digits are added one by one; a
+    digit that would be the 9th is ignored. A longer paste is therefore cut, not refused.
+  - With only a dot selected, Backspace, Delete and cutting remove no digit, and a new digit is added at
+    that place.
+  - A typed dot is ignored when there is a digit on the right of the cursor. It can add a `0` only at the end.
+  - After a paste, also in the middle, only the dots in the pasted text can add a `0`, before the one digit
+    of the day or month on their left. A date filled in by the browser counts as
     a paste over the whole text.
 
   | Text, `\|` is the cursor | Change | Result |
@@ -111,7 +115,10 @@ change the profile later.
   | `14\|.05.1993` | `9` | `14\|.05.1993` |
   | `1\|4.05.1993` | a dot | `1\|4.05.1993` |
   | `1\|0.51.993` | pasting `5` | `15\|.05.1993` |
-  | any date, all selected | pasting `14.5.1993` | `14.05.1993\|` |
+  | any date, all selected | pasting `14.5.1993` or `1405199312` | `14.05.1993\|` |
+  | `\|05.19.93` | pasting `5.` | `05\|.05.1993` |
+  | `14[.]05.1993`, the dot selected | Backspace | `14\|.05.1993` |
+  | `14[.]01.993`, the dot selected | `6` | `14.6\|0.1993` |
 - `PATCH` has all fields of this step: first name, gender, and if they are on the page and not locked,
   birth date and email.
 - All of them are required. The photo is not: a person can continue without it.
@@ -306,8 +313,11 @@ replaced in tests; the calculation of the size is a separate function with its o
   not for an email account. A saved birth date is shown, cannot be changed and is not sent.
 - AC-02-33 (test): Typing `14051993`, `14.05.1993` and `14.5.1993` each shows `14.05.1993`; `a`, `-` and
   a 9th digit are ignored. From `14.05`, Backspace gives `14.0` and then `14`. `PATCH` gets
-  `1993-05-14`. Every row of the table in 5.1 gives its text and its cursor. A date filled in by the
-  browser as `14.5.1993` gives `14.05.1993`. With `14.01.993` in the field, **Continue** shows `fieldErrors.birthDate` and sends nothing.
+  `1993-05-14`. For every row of the table in 5.1, the test sets
+  the cursor or the selection in the field, does the change with `user-event`, and checks the text and that
+  the cursor (`selectionStart` and `selectionEnd`) is at `|`; after "then" the next change follows. One
+  `input` event that replaces the whole text with `14.5.1993`, as when the browser fills it in, gives
+  `14.05.1993`. With `14.01.993` in the field, **Continue** shows `fieldErrors.birthDate` and sends nothing.
 - AC-02-34 (test): With the clock at 27 December 2026: an empty form of a Telegram account
   shows `fieldErrors.firstName`, `fieldErrors.birthDate`, `fieldErrors.gender` and
   `errors.INVALID_EMAIL` and sends nothing; `31.02.1993` and `14.05` show `fieldErrors.birthDate`; `28.12.2006`
@@ -380,7 +390,7 @@ replaced in tests; the calculation of the size is a separate function with its o
   the first name. With `nickname` alone, `errors.SERVICE_UNAVAILABLE` is shown.
 - AC-02-59 (test): Step 1 with a saved photo shows it in the circle, with `profile.photoDone` and
   `profile.photoChange`.
-- AC-02-60 (test): `globals.css` has `--sun` and `--sun-soft` with the values of section 4.
+- AC-02-60 (test): `globals.css` has `--sun: #FFC42E` and `--sun-soft: #FFF8E6`.
 
 ## 12. Edge cases
 - EC-02-10: The face is not in the middle of the photo → it may be cut in the circle. Choosing a part of
