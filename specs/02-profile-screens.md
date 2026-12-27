@@ -64,10 +64,12 @@ change the profile later.
 - Every field has a visible label; errors have `role="alert"` and are linked to their field.
 - After saving, the app opens the next page with a full page load, so that no old data is shown.
 - The browser's own back and forward buttons never show an old copy of the four pages of section 3. If
-  the browser brings a page back from its memory (`pageshow` with `persisted` true), the app loads it
-  again. A saved step then shows the saved values, with the panel of 5.2 closed. For values that were not
-  saved, the same rules apply as for the back button of the page: step 1 keeps them (5.4), steps 2 and 3
-  lose them.
+  the browser brings a page back from its memory (`pageshow` with `persisted` true), the app calls
+  `location.reload()` once. The `Cache-Control` header of the four pages contains `no-store`, so
+  that the browser does not keep a copy of them either. A saved step then shows the saved values, with the panel
+  of 5.2 closed. Values typed in step 1 after it was saved are newer and win, except the birth date (5.4).
+  For values that were not saved, the same rules apply as for the back button of the page: step 1 keeps
+  them (5.4), steps 2 and 3 lose them.
 - Everything fits on a screen 360 px wide without scrolling sideways, and buttons, chips and links are
   at least 44 px high.
 
@@ -332,12 +334,16 @@ replaced in tests; the calculation of the size is a separate function with its o
   least 44 px high.
 - AC-02-54 (manual): Valerii fills in his whole profile on his phone on dev, with one photo from the
   camera and one from the gallery, sees it on `/account`, changes the interests and signs out.
-- AC-02-55 (test): On each of the four pages, `pageshow` with `persisted` true loads the page again, and
-  with `persisted` false it does not. Step 1, opened again after saving, shows the saved values and the
-  locked birth date, without the panel.
+- AC-02-55 (test): On each of the four pages, `pageshow` with `persisted` true calls `location.reload()`
+  exactly once, and with `persisted` false not at all. Step 1, opened again after
+  saving, shows the saved values and the locked birth date, without the panel. With a first name typed
+  after saving, it shows the typed one.
 - AC-02-56 (test): While all three steps are filled in and saved, also with a 400 and a 500 answer, no
-  page address and no call of `console.log`, `info`, `warn` or `error` contains the first name, birth
-  date (as typed or as sent), email, job line or an answer.
+  page address and no call of any `console` method contains the first name, birth date (as typed or as
+  sent), email, job line or an answer. The test uses values that cannot be part of an address by
+  accident, such as the first name `Zorianna` and the job line `Qwertyjob`.
+- AC-02-57 (manual, by the developer or reviewer): With `next build` and `next start`, the answer for each
+  of the four pages, opened by a signed-in account, has a `Cache-Control` header that contains `no-store`.
 
 ## 12. Edge cases
 - EC-02-10: The face is not in the middle of the photo → it may be cut in the circle. Choosing a part of
