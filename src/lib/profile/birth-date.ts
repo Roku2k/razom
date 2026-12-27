@@ -1,18 +1,42 @@
 import type { Locale } from "@/i18n/config";
 import { ageOn, kyivToday, parseDate } from "./fields";
 
-/** What the birth date field shows for a typed or pasted text (spec 02-profile-screens, section 5.1). */
-export function formatBirthDate(text: string): string {
+/** Keeps at most 8 digits and puts the dots. Only a new dot, from `start` to `end`, can add a 0. */
+function format(text: string, start: number, end: number): string {
   let digits = "";
-  for (const char of text) {
-    if (/[0-9]/.test(char)) digits += char;
+  for (let i = 0; i < text.length; i++) {
+    if (/[0-9]/.test(text[i])) digits += text[i];
     // A dot after one digit of the day or the month puts a 0 before it. Any other dot is ignored.
-    else if (char === "." && (digits.length === 1 || digits.length === 3)) {
+    else if (text[i] === "." && i >= start && i < end && (digits.length === 1 || digits.length === 3)) {
       digits = `${digits.slice(0, -1)}0${digits.slice(-1)}`;
     }
   }
   digits = digits.slice(0, 8);
   return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join(".");
+}
+
+/**
+ * What the birth date field shows after a change, and where the cursor is then (spec
+ * 02-profile-screens, section 5.1). `before` is the text before the change, `text` and `caret` are
+ * the field after it. After a paste every dot counts as new; otherwise only what was typed.
+ */
+export function editBirthDate(
+  before: string,
+  text: string,
+  caret: number,
+  pasted: boolean,
+): { shown: string; caret: number } {
+  let start = 0;
+  let end = text.length;
+  if (!pasted) {
+    while (start < text.length && start < before.length && text[start] === before[start]) start++;
+    let last = before.length;
+    while (end > start && last > start && text[end - 1] === before[last - 1]) {
+      end--;
+      last--;
+    }
+  }
+  return { shown: format(text, start, end), caret: format(text.slice(0, caret), start, end).length };
 }
 
 /** `14.05.1993` becomes `1993-05-14`. An unfinished date becomes an empty text. */

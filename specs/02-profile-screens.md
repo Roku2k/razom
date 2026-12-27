@@ -87,9 +87,11 @@ change the profile later.
 - **Typing the birth date:** the app keeps the digits, at most 8, and puts a dot before the 3rd and the
   5th: `14`, `14.0`, `14.05`, `14.05.1`. A dot typed after one digit of the day or month puts a `0`
   before it: `14.5.1993` becomes `14.05.1993`. Any other dot and all other characters are ignored.
-  Backspace at the end removes the last digit, together with a dot in front of it. After a change in the
-  middle or a paste, the same rules are applied to the whole text. A deletion in the middle can therefore
-  add a `0`: `14.05.1993` without the `4` becomes `01.05.1993` (EC-02-17).
+  Backspace at the end removes the last digit, together with a dot in front of it. After a paste,
+  the same rules are applied to the whole text. After a change in the middle the dots move to their places,
+  but only a dot that the person types can add a `0`. The cursor stays where the change was, so that a
+  digit can be replaced: `14.05.1993`, Backspace after the first `5` gives `14.01.993`, and typing `6` gives
+  `14.06.1993`.
 - `PATCH` has all fields of this step: first name, gender, and if they are on the page and not locked,
   birth date and email.
 - All of them are required. The photo is not: a person can continue without it.
@@ -125,7 +127,7 @@ the page: `profile.checkTitle`, the date in words (`14 травня 1993`, `14 M
 - While it runs, the circle shows `profile.photoSending`, a new photo cannot be chosen, and **Continue**
   waits: it can be pressed only when the upload has ended.
 - Success: the new photo in the circle, `profile.photoDone` and `profile.photoChange`. A photo that was
-  saved earlier is shown in the same way when the page opens.
+  saved earlier is shown in the same way, with the same two texts, when the page opens.
 
 | Situation | Text under the photo |
 |---|---|
@@ -284,7 +286,9 @@ replaced in tests; the calculation of the size is a separate function with its o
   not for an email account. A saved birth date is shown, cannot be changed and is not sent.
 - AC-02-33 (test): Typing `14051993`, `14.05.1993` and `14.5.1993` each shows `14.05.1993`; `a`, `-` and
   a 9th digit are ignored. From `14.05`, Backspace gives `14.0` and then `14`. `PATCH` gets
-  `1993-05-14`.
+  `1993-05-14`. In `14.05.1993`, a digit of the day, month and year is each deleted and replaced as in 5.1;
+  no `0` appears, and the unfinished date shows `fieldErrors.birthDate`. A pasted `14.5.1993` gives
+  `14.05.1993`.
 - AC-02-34 (test): With the clock at 27 December 2026: an empty form of a Telegram account
   shows `fieldErrors.firstName`, `fieldErrors.birthDate`, `fieldErrors.gender` and
   `errors.INVALID_EMAIL` and sends nothing; `31.02.1993` and `14.05` show `fieldErrors.birthDate`; `28.12.2006`
@@ -353,6 +357,11 @@ replaced in tests; the calculation of the size is a separate function with its o
   accident, such as the first name `Zorianna` and the job line `Qwertyjob`.
 - AC-02-57 (manual, by the developer or reviewer): With `next build` and `next start`, the answer for each
   of the four pages, opened by a signed-in account, has a `Cache-Control` header that contains `no-store`.
+- AC-02-58 (test): On step 1, a 400 with `fields` for `firstName` and `nickname` shows only the text under
+  the first name. With `nickname` alone, `errors.SERVICE_UNAVAILABLE` is shown.
+- AC-02-59 (test): Step 1 with a saved photo shows it in the circle, with `profile.photoDone` and
+  `profile.photoChange`.
+- AC-02-60 (test): `globals.css` has `--sun` and `--sun-soft` with the values of section 4.
 
 ## 12. Edge cases
 - EC-02-10: The face is not in the middle of the photo → it may be cut in the circle. Choosing a part of
@@ -366,8 +375,8 @@ replaced in tests; the calculation of the size is a separate function with its o
   step takes one press.
 - EC-02-16: The person presses the browser's own back button after saving a step → the step opens with
   the saved values (AC-02-55).
-- EC-02-17: The person deletes a digit in the middle of the birth date → a `0` may appear that they did not
-  type (5.1). They see the date in the field and in the panel before it is saved. Accepted; no extra test.
+- EC-02-17: The person deletes a digit in the middle of the birth date and does not type another one → the
+  date is unfinished, and **Continue** shows `fieldErrors.birthDate` (AC-02-33).
 
 ## 13. States
 | Profile | `/account` shows |

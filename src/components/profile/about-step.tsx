@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import type { Locale } from "@/i18n/config";
-import { birthDateFromIso, birthDateToIso, formatBirthDate } from "@/lib/profile/birth-date";
+import { birthDateFromIso, birthDateToIso, editBirthDate } from "@/lib/profile/birth-date";
 import type { Changes } from "@/lib/profile/fields";
 import { clearKept, keep, loadKept, type AboutValues } from "@/lib/profile/kept-values";
 import { BirthDatePanel } from "./birth-date-panel";
@@ -56,6 +56,18 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
     setValues(next);
     keep(profile.id, next);
     form.clearErrors(field);
+  }
+
+  function changeBirthDate(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.target;
+    const { inputType } = event.nativeEvent as InputEvent;
+    // Autofill has no input type. Like a paste, it brings a whole date.
+    const pasted = !inputType || inputType === "insertFromPaste" || inputType === "insertReplacementText";
+    const edit = editBirthDate(values.birthDate, input.value, input.selectionStart ?? input.value.length, pasted);
+    // Written here, because the cursor would jump to the end if React changed the text later.
+    input.value = edit.shown;
+    input.setSelectionRange(edit.caret, edit.caret);
+    change("birthDate", edit.shown);
   }
 
   function submit() {
@@ -128,7 +140,7 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
             placeholder={t("profile.birthDatePlaceholder")}
             value={values.birthDate}
             readOnly={locked}
-            onChange={(event) => change("birthDate", formatBirthDate(event.target.value))}
+            onChange={changeBirthDate}
             {...described(errors.birthDate, errorId("birthDate"), HINT_ID)}
             className={`${inputClass} mt-2 h-13 read-only:bg-surface-sunken read-only:text-ink-muted`}
           />

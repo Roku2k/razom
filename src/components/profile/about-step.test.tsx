@@ -89,6 +89,60 @@ describe("the fields", () => {
   });
 });
 
+describe("AC-02-33: changing a digit in the middle", () => {
+  const cases = [
+    // [cursor, digit to type, after Backspace, cursor then, after typing]
+    [2, "5", "10.51.993", 1, "15.05.1993"],
+    [5, "6", "14.01.993", 4, "14.06.1993"],
+    [4, "1", "14.51.993", 2, "14.15.1993"],
+    [8, "8", "14.05.193", 7, "14.05.1893"],
+  ] as const;
+  for (const [caret, digit, deleted, after, typed] of cases) {
+    it(`AC-02-33: Backspace at ${caret} adds no 0, and typing ${digit} gives ${typed}`, async () => {
+      const t = show();
+      const input = field(t.birthDate);
+      await user.type(input, "14051993");
+      input.setSelectionRange(caret, caret);
+      await user.keyboard("{Backspace}");
+      expect(input.value).toBe(deleted);
+      expect(input.selectionStart).toBe(after);
+      await user.keyboard(digit);
+      expect(input.value).toBe(typed);
+    });
+  }
+
+  it("AC-02-33: an unfinished date after a deletion is never saved as another date", async () => {
+    const calls = fakeApi({ status: 200 });
+    const t = show();
+    await fill(t);
+    field(t.birthDate).setSelectionRange(2, 2);
+    await user.type(field(t.birthDate), "{Backspace}", { initialSelectionStart: 2 });
+    await user.click(button(t.continue));
+    expect(errorOf(field(t.birthDate))).toBe(text("en").fieldErrors.birthDate);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("AC-02-33: Backspace right after a dot steps over it", async () => {
+    const t = show();
+    const input = field(t.birthDate);
+    await user.type(input, "14051993");
+    input.setSelectionRange(3, 3);
+    await user.keyboard("{Backspace}");
+    expect([input.value, input.selectionStart]).toEqual(["14.05.1993", 2]);
+  });
+
+  it("AC-02-33: a pasted 14.5.1993 becomes 14.05.1993, also over another date", async () => {
+    const t = show();
+    const input = field(t.birthDate);
+    await user.click(input);
+    await user.paste("14.5.1993");
+    expect(input.value).toBe("14.05.1993");
+    input.select();
+    await user.paste("1.5.1993");
+    expect(input.value).toBe("01.05.1993");
+  });
+});
+
 describe("AC-02-34: checking in the browser", () => {
   it("AC-02-34: an empty form shows four errors, sends nothing and moves the focus to the first name", async () => {
     const calls = fakeApi({ status: 200 });
@@ -255,6 +309,14 @@ describe("AC-02-35: the birth date check", () => {
 });
 
 describe("the photo", () => {
+  it("AC-02-59: a photo saved earlier is shown with photoDone and photoChange", () => {
+    const t = show(SAVED);
+    expect(screen.getByAltText(t.photoAlt).getAttribute("src")).toBe("/api/v1/photos/p1");
+    expect(screen.getByText(t.photoDone)).toBeTruthy();
+    expect(screen.getByText(t.photoChange)).toBeTruthy();
+    expect(screen.queryByText(t.photoAdd)).toBeNull();
+  });
+
   it("AC-02-39: one JPEG is sent in `photo`; the text is shown and Continue waits; then the new photo is shown", async () => {
     let answer!: (r: Response) => void;
     const sent = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
