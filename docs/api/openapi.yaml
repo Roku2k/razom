@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Razom User API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     REST API (JSON) used by the Razom mobile-first web app.
     MVP scope: user side only. The Admin API will be specified separately.
@@ -196,6 +196,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/AccountRemoved'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
     patch:
       tags: [Profile]
       operationId: updateMe
@@ -226,7 +228,7 @@ paths:
           $ref: '#/components/responses/Error'
           description: |
             `VALIDATION_ERROR`: one or more fields are invalid. The error includes `fields`,
-            e.g. `{"birthDate": "Razom is for ages 20-45"}` or `{"interests": "Choose between 3 and 7 interests"}`.
+            e.g. `{"birthDate": "Razom is for people aged 20–45."}` or `{"interests": "Choose between 3 and 7 interests."}`.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -236,6 +238,8 @@ paths:
           description: |
             `BIRTHDATE_LOCKED`: the birth date was already saved and cannot be changed.
             `EMAIL_LOCKED`: the user signs in with this email address, so it cannot be changed.
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /me/photo:
     put:
@@ -243,8 +247,9 @@ paths:
       operationId: uploadPhoto
       summary: Upload or replace my photo
       description: |
-        Accepted formats: JPG, PNG, HEIC, WebP. Max 10 MB. Min 400 x 400 px.
-        The server resizes the photo to 1080 px, converts it to JPEG and removes all EXIF data (including location).
+        Accepted formats: JPG, PNG, WebP. Max 4 MB. Min 400 x 400 px.
+        The app shrinks larger photos, and converts HEIC, before sending them.
+        The server resizes the photo to at most 1080 px, converts it to JPEG and removes all hidden data (including location).
       requestBody:
         required: true
         content:
@@ -267,21 +272,57 @@ paths:
                 properties:
                   photoUrl:
                     type: string
-                    format: uri
-                    examples: ['https://cdn.razom.app/photos/a3f1.jpg']
+                    format: uri-reference
+                    examples: [/api/v1/photos/6f1c2f0e-8a57-4c6e-9d0b-3a1f5c7e2b44]
         '400':
           $ref: '#/components/responses/Error'
-          description: '`IMAGE_TOO_SMALL`: smaller than 400 x 400 px.'
+          description: |
+            `IMAGE_TOO_SMALL`: smaller than 400 x 400 px.
+            `VALIDATION_ERROR`: no file in the field `photo`.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/AccountRemoved'
         '413':
           $ref: '#/components/responses/Error'
-          description: '`FILE_TOO_LARGE`: over 10 MB.'
+          description: '`FILE_TOO_LARGE`: over 4 MB or 50 million pixels. Vercel may send its own 413 body for files above 4.5 MB.'
         '415':
           $ref: '#/components/responses/Error'
-          description: '`UNSUPPORTED_FORMAT`: not JPG, PNG, HEIC or WebP.'
+          description: '`UNSUPPORTED_FORMAT`: not JPG, PNG or WebP, or a damaged file.'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /photos/{photoId}:
+    get:
+      tags: [Profile]
+      operationId: getPhoto
+      summary: Get a profile photo
+      description: |
+        Only the owner can see it for now; members of the same breakfast are added with matching.
+        A new photo gets a new address.
+      parameters:
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The photo
+          content:
+            image/jpeg: {}
+        '304':
+          description: Not changed (`If-None-Match` has the current `ETag`)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountRemoved'
+        '404':
+          $ref: '#/components/responses/Error'
+          description: '`NOT_FOUND`: no such photo, or not yours to see.'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /interests:
     get:
@@ -300,6 +341,10 @@ paths:
                   $ref: '#/components/schemas/Interest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountRemoved'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /breakfasts/join:
     post:
@@ -785,11 +830,11 @@ components:
         questionId:
           type: string
           description: One of the fixed icebreaker questions (defined in the F-02 spec).
-          examples: [perfect_weekend]
+          examples: [ideal_saturday]
         answer:
           type: string
           minLength: 1
-          maxLength: 140
+          maxLength: 120
           examples: [A long walk by the sea and good coffee]
 
     Profile:
@@ -834,8 +879,8 @@ components:
           - [hiking, startups, coffee]
         photoUrl:
           type: [string, 'null']
-          format: uri
-          examples: ['https://cdn.razom.app/photos/a3f1.jpg']
+          format: uri-reference
+          examples: ['/api/v1/photos/6f1c2f0e-8a57-4c6e-9d0b-3a1f5c7e2b44']
         jobLine:
           type: [string, 'null']
           maxLength: 80
@@ -911,7 +956,7 @@ components:
 
     Interest:
       type: object
-      required: [id, name]
+      required: [id, name, group]
       properties:
         id:
           type: string
@@ -919,6 +964,10 @@ components:
         name:
           type: string
           examples: [Hiking]
+        group:
+          type: string
+          description: The name of the interest's group.
+          examples: [Active]
     BreakfastStatus:
       type: string
       description: |

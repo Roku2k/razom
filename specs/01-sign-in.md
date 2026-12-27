@@ -82,7 +82,7 @@ Checks, in this order. The first one that fails gives the answer.
 - A removed user who enters a wrong code gets `INVALID_CODE`, like anyone else.
 - If there is no account for this flow and address, a correct code creates it and `isNewUser` is
   `true`. Otherwise it is `false`, even if the profile was never finished.
-- `profileComplete` is always `false` for now. The profile spec (RAZ-20) replaces this.
+- `profileComplete` is defined in 02-profile.md. For a new account it is `false`.
 - Marking the code as used, creating the account and creating the session happen in one database
   transaction. If another request created the account in the meantime, for example with an
   earlier code, the existing account is used and the answer is 200 with `isNewUser` false.

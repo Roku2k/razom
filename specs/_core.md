@@ -15,7 +15,7 @@ so they can meet new people offline.
 | Term | Definition |
 |------|------------|
 | **Account** | What the first successful sign-in creates (spec 01). Belongs to one phone number or one sign-in email address. |
-| **User** | A person with an account and a completed profile (phone number or email verified, age, interests, photo). The `users` table also holds accounts whose profile is not finished. |
+| **User** | A person with an account and a completed profile (first name, birth date, gender, email, 3–7 interests, photo; spec 02). The `users` table also holds accounts whose profile is not finished. |
 | **Breakfast** | One planned meetup: one group, one venue, one date and start time. |
 | **Group** | The users assigned to one breakfast. Size 3–5. |
 | **Join** | A user taps "Join" and is placed into the nearest available breakfast. |
@@ -71,7 +71,8 @@ so they can meet new people offline.
 
 | Entity | Key fields |
 |--------|-----------|
-| User | id, signInMethod (telegram / email), phone (null for email accounts), email, age, gender, interests, photo, language, pausedUntil, removedAt (empty = not removed) |
+| User | id, signInMethod (telegram / email), phone (null for email accounts), email, firstName, birthDate (others see only the age), gender, interests, jobLine, icebreakers, language, profileCompletedAt, pausedUntil, removedAt (empty = not removed) |
+| Photo | id, userId, data |
 | SignInCode | id, method, address, codeHash, ipHash, status (sending / sent / failed), wrongAttempts, createdAt, usedAt |
 | Session | tokenHash, userId, createdAt, expiresAt |
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
