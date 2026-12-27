@@ -62,13 +62,11 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
     const input = event.target;
     const { inputType } = event.nativeEvent as InputEvent;
     const kind =
-      inputType === "insertFromPaste" || inputType === "insertFromDrop"
-        ? "paste"
-        : inputType === "deleteContentForward"
-          ? "forward"
-          : !inputType || inputType === "insertReplacementText"
-            ? "autofill"
-            : "typing";
+      inputType === "deleteContentForward"
+        ? "forward"
+        : !inputType || inputType === "insertReplacementText"
+          ? "autofill"
+          : "edit";
     const edit = editBirthDate(values.birthDate, input.value, input.selectionStart ?? input.value.length, kind);
     // Written here, because the cursor would jump to the end if React changed the text later.
     input.value = edit.shown;

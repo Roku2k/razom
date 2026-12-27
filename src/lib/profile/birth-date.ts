@@ -9,7 +9,7 @@ function withDots(digits: string): string {
 const digitsOf = (text: string) => text.replace(/[^0-9]/g, "");
 
 /** `forward` is the Delete key; `autofill` is the browser filling in the whole field. */
-export type BirthDateChange = "typing" | "forward" | "paste" | "autofill";
+export type BirthDateChange = "edit" | "forward" | "autofill";
 
 /**
  * What the birth date field shows after a change, and where the cursor is then (spec
@@ -32,15 +32,13 @@ export function editBirthDate(
   }
   const added = text.slice(start, change === "autofill" ? text.length : cursor);
   const right = digitsOf(after);
-  // A dot typed in the middle is ignored.
-  const dotsCount = change !== "typing" || right === "";
 
   let left = digitsOf(text.slice(0, start));
   for (const char of added) {
     if (left.length + right.length >= 8) break;
     if (/[0-9]/.test(char)) left += char;
-    // A dot after one digit of the day or the month puts a 0 before it. Any other dot is ignored.
-    else if (char === "." && dotsCount && (left.length === 1 || left.length === 3)) {
+    // At the end, a dot after one digit of the day or the month puts a 0 before it. Any other dot is ignored.
+    else if (char === "." && right === "" && (left.length === 1 || left.length === 3)) {
       left = `${left.slice(0, -1)}0${left.slice(-1)}`;
     }
   }
