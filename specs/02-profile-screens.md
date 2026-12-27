@@ -138,7 +138,7 @@ can change the profile later.
   | `14[.]01.993`, the dot selected | `6` | `14.6\|0.1993` |
 - `PATCH` has all fields of this step: first name, gender, and if they are on the page and not locked,
   birth date and email.
-- All of them are required. The photo is not: a person can continue without it.
+- All of them are required, and so is the photo (5.3).
 - A saved birth date is shown, cannot be changed, and has `profile.birthDateLocked` below instead of
   the hint. It is not sent or checked again, so a user who
   turned 46 can still save this step.
@@ -172,7 +172,10 @@ the page: `profile.checkTitle`, the date in words (`14 травня 1993`, `14 M
   waits: it can be pressed only when the upload has ended.
 - The photo is required. **Continue** without a saved photo shows `profile.photoMissing` under the photo,
   together with the errors of the other fields, and sends nothing. It replaces the error of an upload that
-  failed. Choosing a photo removes it.
+  failed. Choosing a photo removes this error. The photo is
+  checked together with the fields and comes first in the order of the page, so it gets the focus first.
+  Without a photo the birth date panel (5.2) does not open. Only the browser checks this; on the server a
+  profile without a photo is not complete (02-profile.md).
 - Success: the new photo in the circle, `profile.photoDone` and `profile.photoChange`. A photo that was
   saved earlier is shown in the same way, with the same two texts, when the page opens.
 
@@ -422,7 +425,7 @@ replaced in tests; the calculation of the size is a separate function with its o
 - EC-02-10: The face is not in the middle of the photo → it may be cut in the circle. Choosing a part of
   the photo comes later. Accepted.
 - EC-02-11: An Android phone cannot open a HEIC photo → `errors.UNSUPPORTED_FORMAT` (AC-02-40).
-- EC-02-12: The person closes the app after step 1 → `/account` opens step 2 (AC-02-47).
+- EC-02-12: The person closes the app after step 1, with a photo saved → `/account` opens step 2 (AC-02-47).
 - EC-02-13: The birth date was saved in another tab → `BIRTHDATE_LOCKED` under the field; after a reload
   the saved date is shown. No extra test.
 - EC-02-14: The person leaves step 1 while a photo is uploading → it may still be saved. Accepted.
