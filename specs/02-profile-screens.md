@@ -102,7 +102,11 @@ change the profile later.
     selected text is removed. Otherwise it is ignored. Dots that are already in the field never add a `0`.
     The added `0` counts as a digit.
   - A date filled in by the browser counts as a paste over the whole text.
-  - The rules are the same for a keyboard on the screen of a phone.
+  - The app looks at how the text changed, not at which key was pressed, because the keyboard of a phone
+    may not report keys. Any other change, such as deleting a whole word, is handled in the same way: from the
+    old text to the new text, with the cursor where the browser put it.
+  - A tap, a click or an arrow key changes no text, so the app does not move the cursor then. It may stand on
+    either side of a dot.
 
   | Text, `\|` is the cursor | Change | Result |
   |---|---|---|
@@ -326,6 +330,9 @@ replaced in tests; the calculation of the size is a separate function with its o
   the cursor (`selectionStart` and `selectionEnd`) is at `|`; after "then" the next change follows. One
   `input` event that replaces the whole text with `14.5.1993`, as when the browser fills it in, gives
   `14.05.1993`. With `14.01.993` in the field and the other fields right, **Continue** shows `fieldErrors.birthDate` and sends nothing.
+  As on a phone, `input` events without key events, with the `inputType` `deleteContentBackward`,
+  `insertText`, `deleteByCut`, `insertFromPaste` and `deleteWordBackward`, give the results of 5.1. Moving the
+  cursor with an arrow key to either side of a dot leaves it there.
 - AC-02-34 (test): With the clock at 27 December 2026: an empty form of a Telegram account
   shows `fieldErrors.firstName`, `fieldErrors.birthDate`, `fieldErrors.gender` and
   `errors.INVALID_EMAIL` and sends nothing; `31.02.1993` and `14.05` show `fieldErrors.birthDate`; `28.12.2006`
