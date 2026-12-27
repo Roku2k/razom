@@ -27,9 +27,12 @@ export type Changes = {
   language?: "uk" | "en";
 };
 
-/** NFC, then every run of whitespace becomes one space, then trimmed (spec 02, section 4.1). */
+/** Control characters that are not whitespace, and lone surrogates. */
+const UNSAFE = /(?!\s)\p{Cc}|\p{Cs}/gu;
+
+/** Unsafe characters go, then NFC, then every run of whitespace becomes one space, then trimmed (spec 02, 4.1). */
 export function tidy(text: string): string {
-  return text.normalize("NFC").replace(/\s+/g, " ").trim();
+  return text.replace(UNSAFE, "").normalize("NFC").replace(/\s+/g, " ").trim();
 }
 
 const length = (text: string) => [...text].length;
@@ -51,7 +54,7 @@ export function kyivToday(): [number, number, number] {
 const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 
 /** A real date as [y, m, d], or null. */
-function parseDate(text: string): [number, number, number] | null {
+export function parseDate(text: string): [number, number, number] | null {
   const m = DATE.exec(text);
   if (!m) return null;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];

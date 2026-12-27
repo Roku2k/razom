@@ -5,6 +5,8 @@ export type Address = { flow: Flow; address: string };
 
 const PHONE = /^\+[1-9]\d{7,14}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Control characters and lone surrogates: the database cannot store some of them (spec 02, section 4.1). */
+const UNSAFE = /[\p{Cc}\p{Cs}]/u;
 
 export async function readBody(request: Request): Promise<Record<string, unknown>> {
   let body: unknown;
@@ -39,7 +41,7 @@ export function normalizeAddress(flow: Flow, body: Record<string, unknown>): Add
   const raw = body.email;
   if (typeof raw !== "string") throw new ApiError("INVALID_EMAIL");
   const email = raw.trim().toLowerCase();
-  if (email.length > 254 || !EMAIL.test(email)) throw new ApiError("INVALID_EMAIL");
+  if (email.length > 254 || UNSAFE.test(email) || !EMAIL.test(email)) throw new ApiError("INVALID_EMAIL");
   return { flow, address: email };
 }
 

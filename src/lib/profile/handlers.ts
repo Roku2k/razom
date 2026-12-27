@@ -11,13 +11,11 @@ import {
 } from "@/lib/auth/http";
 import { getTranslator } from "@/i18n/messages";
 import type { Locale } from "@/i18n/config";
-import { findPhotoId, isProfileComplete, photoUrl } from "./complete";
+import { findPhotoId, isProfileComplete, LOG_PROFILE_FAILED, photoUrl } from "./complete";
 import { checkBirthDate, validateChanges, type Changes } from "./fields";
 import { MAX_BYTES, makeProfileJpeg } from "./image";
 import { INTERESTS } from "./lists";
 import { now } from "@/lib/auth/clock";
-
-export const LOG_PROFILE_FAILED = "Profile request failed";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Row = SignedInUser;

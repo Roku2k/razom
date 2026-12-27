@@ -374,7 +374,7 @@ describe("AC-01-39: the answers of /verify", () => {
   }
 
   it("AC-01-39: 200 opens the account page and ignores accessToken", async () => {
-    const { t } = await submit("en", { status: 200, body: { accessToken: TOKEN, isNewUser: true } });
+    const { t } = await submit("en", { status: 200, body: { accessToken: TOKEN, isNewUser: false } });
     expect(navigate).toHaveBeenCalledExactlyOnceWith("/en/account");
     expect(fetchMock.calls.at(-1)).toMatchObject({
       path: "verify",
@@ -858,6 +858,21 @@ describe("AC-01-49: language, address and logs", () => {
     }
     expect(window.location.search + window.location.hash).toBe("");
   });
+});
+
+describe("AC-02-31: after a correct code", () => {
+  for (const lang of ["uk", "en"] as const) {
+    for (const [isNewUser, page] of [[true, "profile/about"], [false, "account"]] as const) {
+      it(`AC-02-31: isNewUser ${isNewUser} opens /${lang}/${page}`, async () => {
+        const { t } = await toCodeStep(lang);
+        setRoutes({ verify: [{ status: 200, body: { accessToken: TOKEN, isNewUser } }] });
+        await user.type(field(t.codeLabel), "9926");
+        await user.click(button(t.continue));
+        await flush();
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(`/${lang}/${page}`);
+      });
+    }
+  }
 });
 
 describe("AC-01-50: colors", () => {

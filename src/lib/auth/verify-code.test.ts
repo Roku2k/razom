@@ -224,6 +224,14 @@ describe("checking the code", () => {
     expect(row.wrongAttempts).toBe(0);
   });
 
+  it("AC-02-52: a control character or a lone surrogate in an email gives INVALID_EMAIL", async () => {
+    for (const email of ["na\u0000me@example.com", "na\ud83dme@example.com"]) {
+      const res = await verifyCode(deps, { email, code: "1234" });
+      expect(res.status).toBe(400);
+      expect((await body(res)).error.code).toBe("INVALID_EMAIL");
+    }
+  });
+
   it("AC-01-20: a 200 records one code_verified event; other answers record none", async () => {
     const code = await sendPhone();
     await verifyCode(deps, { phone: PHONE, code: wrongOf(code) });

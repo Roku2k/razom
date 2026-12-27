@@ -15,6 +15,11 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lib/auth/page-session", () => ({ currentSession: vi.fn() }));
+vi.mock("@/db", () => ({ isDatabaseConfigured: () => true, getDb: () => ({}) }));
+vi.mock("@/lib/profile/complete", async (original) => ({
+  ...(await original<typeof import("@/lib/profile/complete")>()),
+  findPhotoId: async () => null,
+}));
 vi.mock("../../globals.css", () => ({}));
 
 import { currentSession } from "@/lib/auth/page-session";
@@ -24,14 +29,13 @@ import { SignUpGate } from "./gate";
 import { generateMetadata as signUpMetadata } from "./page";
 
 const langs = ["uk", "en"] as const;
-const user = { id: "u1", signInMethod: "telegram", phone: "+380501234567" };
+const user = { id: "u1", signInMethod: "telegram", phone: "+380501234567", interests: [], icebreakers: [], language: "uk" };
 type Session = Awaited<ReturnType<typeof currentSession>>;
 const signedIn = { ok: true, user, tokenHash: "x" } as unknown as Session;
 const failed = (error: "UNAUTHORIZED" | "ACCOUNT_REMOVED" | "SERVICE_UNAVAILABLE"): Session => ({
   ok: false,
   error,
 });
-const escape = (s: string) => s.replace(/'/g, "&#x27;");
 
 const givenSession = (s: Session) => vi.mocked(currentSession).mockResolvedValue(s);
 
@@ -55,11 +59,10 @@ describe("AC-01-32: who sees what", () => {
       });
     }
 
-    it(`AC-01-32: /account with the account shows its three texts (${lang})`, async () => {
+    it(`AC-01-32: /account with the account shows the profile page (${lang})`, async () => {
       givenSession(signedIn);
       const html = renderToStaticMarkup(await AccountGate({ lang }));
-      expect(html).toMatch(new RegExp(`<h1[^>]*>${escape(m.account.title)}</h1>`));
-      expect(html).toContain(escape(m.account.text));
+      expect(html).toMatch(new RegExp(`<h1[^>]*>${m.account.almostTitle}</h1>`));
       expect(html).toContain(`>${m.account.signOut}</button>`);
       expect(html).toContain(`aria-label="${m.language.label}"`);
     });
@@ -71,12 +74,11 @@ describe("AC-01-32: who sees what", () => {
       });
     }
 
-    it(`AC-01-32: /account with SERVICE_UNAVAILABLE shows the error instead of title, text and button (${lang})`, async () => {
+    it(`AC-01-32: /account with SERVICE_UNAVAILABLE shows the error instead of the profile and the button (${lang})`, async () => {
       givenSession(failed("SERVICE_UNAVAILABLE"));
       const html = renderToStaticMarkup(await AccountGate({ lang }));
       expect(html).toContain(m.errors.SERVICE_UNAVAILABLE);
       expect(html).not.toContain("<h1");
-      expect(html).not.toContain(escape(m.account.text));
       expect(html).not.toContain(m.account.signOut);
     });
 
@@ -84,7 +86,7 @@ describe("AC-01-32: who sees what", () => {
       const params = Promise.resolve({ lang });
       givenSession(failed("SERVICE_UNAVAILABLE"));
       expect((await signUpMetadata({ params } as never)).title).toBe(m.signIn.tabTitle);
-      expect((await accountMetadata({ params } as never)).title).toBe(m.account.title);
+      expect((await accountMetadata({ params } as never)).title).toBe(m.account.tabTitle);
     });
   }
 

@@ -8,6 +8,8 @@
   --surface-raised: #FFFFFF;
   --surface-sunken: #F2F3F5;
   --sun-tint: #FFF1C7;
+  --sun: #FFC42E;
+  --sun-soft: #FFF8E6;
   --field-border: #8A919C;
   --danger: #B42318;
 }
@@ -19,6 +21,8 @@
   --color-surface-raised: var(--surface-raised);
   --color-surface-sunken: var(--surface-sunken);
   --color-sun-tint: var(--sun-tint);
+  --color-sun: var(--sun);
+  --color-sun-soft: var(--sun-soft);
   --color-field-border: var(--field-border);
   --color-danger: var(--danger);
   --font-sans: var(--font-manrope);

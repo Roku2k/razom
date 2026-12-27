@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { Locale } from "@/i18n/config";
 import { getTranslator } from "@/i18n/messages";
 import { navigate } from "@/lib/navigate";
+import { clearKept } from "@/lib/profile/kept-values";
 import { postAuth } from "@/lib/sign-in/api";
 
 /** Sign out (spec 01-sign-in-screens, section 4): 204 or 401 opens the home page. */
@@ -20,6 +21,7 @@ export function SignOutButton({ lang }: { lang: Locale }) {
     setFailed(false);
     const answer = await postAuth("logout", lang);
     if (answer?.status === 204 || answer?.status === 401) {
+      clearKept();
       navigate(`/${lang}`);
       return;
     }
@@ -31,7 +33,7 @@ export function SignOutButton({ lang }: { lang: Locale }) {
   return (
     <>
       {failed && (
-        <p role="alert" className="mb-3 text-center text-[13px] font-semibold text-danger">
+        <p role="alert" className="mt-3 text-center text-[13px] font-semibold text-danger">
           {t("errors.SERVICE_UNAVAILABLE")}
         </p>
       )}
@@ -39,7 +41,7 @@ export function SignOutButton({ lang }: { lang: Locale }) {
         type="button"
         onClick={() => void signOut()}
         disabled={busy}
-        className="flex h-14 w-full items-center justify-center rounded-2xl bg-ink text-base font-bold text-on-ink disabled:opacity-60"
+        className="mt-3 flex min-h-11 w-full items-center justify-center text-sm font-semibold underline underline-offset-4 disabled:opacity-60"
       >
         {t("account.signOut")}
       </button>
