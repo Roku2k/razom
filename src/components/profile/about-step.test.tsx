@@ -89,6 +89,117 @@ describe("the fields", () => {
   });
 });
 
+describe("AC-02-33: changing the birth date in the middle", () => {
+  type Do = { key: string } | { paste: string };
+  /** `|` is the cursor, `[` and `]` are the ends of the selection. */
+  const rows: [string, ...[Do, string][]][] = [
+    ["14|.05.1993", [{ key: "{Backspace}" }, "1|0.51.993"], [{ key: "5" }, "15|.05.1993"]],
+    ["14.05|.1993", [{ key: "{Backspace}" }, "14.0|1.993"], [{ key: "6" }, "14.06|.1993"]],
+    ["14.05.1993|", [{ key: "{Backspace}" }, "14.05.199|"], [{ key: "4" }, "14.05.1994|"]],
+    ["14.|05.1993", [{ key: "{Backspace}" }, "14|.05.1993"]],
+    ["14|.05.1993", [{ key: "{Delete}" }, "14.|05.1993"]],
+    ["14.|05.1993", [{ key: "{Delete}" }, "14|.51.993"]],
+    ["14.[05].1993", [{ key: "12" }, "14.12|.1993"]],
+    ["14.[05].1993", [{ key: "a" }, "14|.19.93"]],
+    ["14|.05.1993", [{ key: "9" }, "14|.05.1993"]],
+    ["1|4.05.1993", [{ key: "." }, "1|4.05.1993"]],
+    ["1|0.51.993", [{ paste: "5" }, "15|.05.1993"]],
+    ["[01.02.1990]", [{ paste: "14.5.1993" }, "14.05.1993|"]],
+    ["[01.02.1990]", [{ paste: "1405199312" }, "14.05.1993|"]],
+    ["|05.19.93", [{ paste: "5." }, "5|0.51.993"]],
+    ["1|4.05.1993", [{ paste: "5." }, "1|4.05.1993"]],
+    ["14.05.1|93", [{ paste: "9." }, "14.05.19|93"]],
+    ["1|", [{ key: "." }, "01|"]],
+    ["14.5|", [{ key: "." }, "14.05|"]],
+    ["14|", [{ paste: ".5.1993" }, "14.05.1993|"]],
+    ["14.05.1|", [{ key: "." }, "14.05.1|"]],
+    ["14[.]05.1993", [{ key: "{Delete}" }, "14.|05.1993"]],
+    ["14[.]05.1993", [{ key: "{Backspace}" }, "14|.05.1993"]],
+    ["14[.]01.993", [{ key: "6" }, "14.6|0.1993"]],
+    // The same rules where equal digits stand next to each other, and for a cut or typed-over selection.
+    ["1|1.11.1991", [{ key: "1" }, "1|1.11.1991"], [{ key: "{Backspace}" }, "|11.11.991"]],
+    ["14.[05].1993", [{ key: "{Backspace}" }, "14|.19.93"], [{ paste: "6." }, "14.6|1.993"]],
+    ["14.05.1993|", [{ paste: "7" }, "14.05.1993|"]],
+  ];
+  const shownIn = (input: HTMLInputElement) =>
+    `${input.value.slice(0, input.selectionStart!)}|${input.value.slice(input.selectionEnd!)}`;
+
+  for (const [from, ...changes] of rows) {
+    const name = changes.map(([d, to]) => `${"key" in d ? d.key : `pasting ${d.paste}`} gives ${to}`).join(", ");
+    it(`AC-02-33: ${from}: ${name}`, async () => {
+      const t = show();
+      const input = field(t.birthDate);
+      await user.type(input, from.replace(/[^0-9]/g, ""));
+      const plain = from.replace(/[[\]|]/g, "");
+      if (input.value !== plain) throw new Error(`cannot start with ${from}`);
+      const start = from.search(/[[|]/);
+      input.setSelectionRange(start, from.includes("[") ? from.indexOf("]") - 1 : start);
+      for (const [action, to] of changes) {
+        if ("key" in action) await user.keyboard(action.key);
+        else await user.paste(action.paste);
+        expect(shownIn(input)).toBe(to);
+      }
+    });
+  }
+
+  /** What a phone keyboard sends: only `input`, with the new text and the cursor already in place. */
+  const phone: [string, string, string, string][] = [
+    // [before, inputType, what the browser made of it, what the app shows]
+    ["14.05.1993", "deleteContentBackward", "14.0|.1993", "14.0|1.993"],
+    ["14.05.1993", "deleteContentForward", "14|05.1993", "14.|05.1993"],
+    ["14.01.993", "insertText", "14.06|1.993", "14.06|.1993"],
+    ["14.05.1993", "deleteByCut", "14.|.1993", "14|.19.93"],
+    ["10.51.993", "insertFromPaste", "15|0.51.993", "15|.05.1993"],
+    ["14.05.1993", "deleteWordBackward", "14.|.1993", "14|.19.93"],
+  ];
+  for (const [before, inputType, browser, shown] of phone) {
+    it(`AC-02-33: ${inputType} without key events turns ${browser} into ${shown}`, () => {
+      const t = show();
+      const input = field(t.birthDate);
+      fireEvent.input(input, { target: { value: before } });
+      expect(input.value).toBe(before);
+      const cursor = browser.indexOf("|");
+      fireEvent.input(input, {
+        target: { value: browser.replace("|", ""), selectionStart: cursor, selectionEnd: cursor },
+        inputType,
+      });
+      expect(shownIn(input)).toBe(shown);
+    });
+  }
+
+  it("AC-02-33: an arrow key can put the cursor on either side of a dot", async () => {
+    const t = show();
+    const input = field(t.birthDate);
+    await user.type(input, "14051993");
+    input.setSelectionRange(1, 1);
+    for (const place of ["14|.05.1993", "14.|05.1993"]) {
+      await user.keyboard("{ArrowRight}");
+      expect(shownIn(input)).toBe(place);
+    }
+  });
+
+  it("AC-02-33: a date filled in by the browser counts as a paste over the whole text", () => {
+    const t = show();
+    fireEvent.input(field(t.birthDate), { target: { value: "14.5.1993" } });
+    expect(field(t.birthDate).value).toBe("14.05.1993");
+    fireEvent.input(field(t.birthDate), { target: { value: "1.2.1990" } });
+    expect(field(t.birthDate).value).toBe("01.02.1990");
+  });
+
+  it("AC-02-33: with 14.01.993 Continue shows the error and sends nothing", async () => {
+    const calls = fakeApi({ status: 200 });
+    const t = show();
+    await fill(t);
+    field(t.birthDate).focus();
+    field(t.birthDate).setSelectionRange(5, 5);
+    await user.keyboard("{Backspace}");
+    expect(field(t.birthDate).value).toBe("14.01.993");
+    await user.click(button(t.continue));
+    expect(errorOf(field(t.birthDate))).toBe(text("en").fieldErrors.birthDate);
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe("AC-02-34: checking in the browser", () => {
   it("AC-02-34: an empty form shows four errors, sends nothing and moves the focus to the first name", async () => {
     const calls = fakeApi({ status: 200 });
@@ -255,6 +366,14 @@ describe("AC-02-35: the birth date check", () => {
 });
 
 describe("the photo", () => {
+  it("AC-02-59: a photo saved earlier is shown with photoDone and photoChange", () => {
+    const t = show(SAVED);
+    expect(screen.getByAltText(t.photoAlt).getAttribute("src")).toBe("/api/v1/photos/p1");
+    expect(screen.getByText(t.photoDone)).toBeTruthy();
+    expect(screen.getByText(t.photoChange)).toBeTruthy();
+    expect(screen.queryByText(t.photoAdd)).toBeNull();
+  });
+
   it("AC-02-39: one JPEG is sent in `photo`; the text is shown and Continue waits; then the new photo is shown", async () => {
     let answer!: (r: Response) => void;
     const sent = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/navigate", () => ({ navigate: vi.fn(), reload: vi.fn() }));
@@ -133,6 +134,34 @@ describe("AC-02-37: the answers of PATCH /me", () => {
       expect(document.activeElement).toBe(field(t[label]));
     });
   }
+});
+
+describe("AC-02-58: fields that are not on the page", () => {
+  async function answer(fields: Record<string, string>) {
+    fakeApi(failure(400, "VALIDATION_ERROR", { fields }));
+    render(<AboutStep lang="en" profile={SAVED} />);
+    await user.click(button(text("en").profile.continue));
+    await flush();
+  }
+
+  it("AC-02-58: with another wrong field they are ignored", async () => {
+    await answer({ nickname: "not here", firstName: "first name text" });
+    expect(alerts()).toEqual(["first name text"]);
+    expect(document.activeElement).toBe(field(text("en").profile.firstName));
+  });
+
+  it("AC-02-58: alone they give the general error", async () => {
+    await answer({ nickname: "not here" });
+    expect(alerts()).toEqual([text("en").errors.SERVICE_UNAVAILABLE]);
+  });
+});
+
+describe("AC-02-60: colors", () => {
+  it("AC-02-60: globals.css has the two new colors", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    expect(css).toMatch(/--sun:\s*#FFC42E;/i);
+    expect(css).toMatch(/--sun-soft:\s*#FFF8E6;/i);
+  });
 });
 
 describe("AC-02-48: the language of the page", () => {
