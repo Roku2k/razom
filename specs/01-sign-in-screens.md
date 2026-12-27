@@ -54,7 +54,8 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
   returning people (02-profile-screens.md, section 3).
 - **Sign out** calls `/logout`; while it runs, the button cannot be pressed. With 204 or 401 it opens `/<lang>`. Otherwise it shows
   `errors.SERVICE_UNAVAILABLE` above the button.
-- Both pages use the page frame of spec 14 with the language switch, and have their own tab title:
+- `/sign-up` and `/account` use the page frame of spec 14 with the language switch (the profile steps
+  do not; see 02-profile-screens.md, section 4), and have their own tab title:
   `signIn.tabTitle` and `account.tabTitle`, also in the 503 case.
 
 - `SameSite=Lax` keeps other sites from using the cookie for `POST`, `PATCH`, `PUT` and `DELETE`.
