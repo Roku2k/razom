@@ -89,57 +89,66 @@ describe("the fields", () => {
   });
 });
 
-describe("AC-02-33: changing a digit in the middle", () => {
-  const cases = [
-    // [cursor, digit to type, after Backspace, cursor then, after typing]
-    [2, "5", "10.51.993", 1, "15.05.1993"],
-    [5, "6", "14.01.993", 4, "14.06.1993"],
-    [4, "1", "14.51.993", 2, "14.15.1993"],
-    [8, "8", "14.05.193", 7, "14.05.1893"],
-  ] as const;
-  for (const [caret, digit, deleted, after, typed] of cases) {
-    it(`AC-02-33: Backspace at ${caret} adds no 0, and typing ${digit} gives ${typed}`, async () => {
+describe("AC-02-33: changing the birth date in the middle", () => {
+  type Do = { key: string } | { paste: string };
+  /** `|` is the cursor, `[` and `]` are the ends of the selection. */
+  const rows: [string, ...[Do, string][]][] = [
+    ["14|.05.1993", [{ key: "{Backspace}" }, "1|0.51.993"], [{ key: "5" }, "15|.05.1993"]],
+    ["14.05|.1993", [{ key: "{Backspace}" }, "14.0|1.993"], [{ key: "6" }, "14.06|.1993"]],
+    ["14.05.1993|", [{ key: "{Backspace}" }, "14.05.199|"], [{ key: "4" }, "14.05.1994|"]],
+    ["14.|05.1993", [{ key: "{Backspace}" }, "14|.05.1993"]],
+    ["14|.05.1993", [{ key: "{Delete}" }, "14.|05.1993"]],
+    ["14.|05.1993", [{ key: "{Delete}" }, "14|.51.993"]],
+    ["14.[05].1993", [{ key: "12" }, "14.12|.1993"]],
+    ["14|.05.1993", [{ key: "9" }, "14|.05.1993"]],
+    ["1|4.05.1993", [{ key: "." }, "1|4.05.1993"]],
+    ["1|0.51.993", [{ paste: "5" }, "15|.05.1993"]],
+    ["[01.02.1990]", [{ paste: "14.5.1993" }, "14.05.1993|"]],
+    // The same rules where equal digits stand next to each other, and for a cut or typed-over selection.
+    ["1|1.11.1991", [{ key: "1" }, "1|1.11.1991"], [{ key: "{Backspace}" }, "|11.11.991"]],
+    ["14.[05].1993", [{ key: "{Backspace}" }, "14|.19.93"], [{ paste: "6." }, "14.06|.1993"]],
+    ["14.05.1993|", [{ paste: "7" }, "14.05.1993|"]],
+  ];
+  const shownIn = (input: HTMLInputElement) =>
+    `${input.value.slice(0, input.selectionStart!)}|${input.value.slice(input.selectionEnd!)}`;
+
+  for (const [from, ...changes] of rows) {
+    const name = changes.map(([d, to]) => `${"key" in d ? d.key : `pasting ${d.paste}`} gives ${to}`).join(", ");
+    it(`AC-02-33: ${from}: ${name}`, async () => {
       const t = show();
       const input = field(t.birthDate);
-      await user.type(input, "14051993");
-      input.setSelectionRange(caret, caret);
-      await user.keyboard("{Backspace}");
-      expect(input.value).toBe(deleted);
-      expect(input.selectionStart).toBe(after);
-      await user.keyboard(digit);
-      expect(input.value).toBe(typed);
+      await user.type(input, from.replace(/[^0-9]/g, ""));
+      const plain = from.replace(/[[\]|]/g, "");
+      if (input.value !== plain) throw new Error(`cannot start with ${from}`);
+      const start = from.search(/[[|]/);
+      input.setSelectionRange(start, from.includes("[") ? from.indexOf("]") - 1 : start);
+      for (const [action, to] of changes) {
+        if ("key" in action) await user.keyboard(action.key);
+        else await user.paste(action.paste);
+        expect(shownIn(input)).toBe(to);
+      }
     });
   }
 
-  it("AC-02-33: an unfinished date after a deletion is never saved as another date", async () => {
+  it("AC-02-33: a date filled in by the browser counts as a paste over the whole text", () => {
+    const t = show();
+    fireEvent.input(field(t.birthDate), { target: { value: "14.5.1993" } });
+    expect(field(t.birthDate).value).toBe("14.05.1993");
+    fireEvent.input(field(t.birthDate), { target: { value: "1.2.1990" } });
+    expect(field(t.birthDate).value).toBe("01.02.1990");
+  });
+
+  it("AC-02-33: with 14.01.993 Continue shows the error and sends nothing", async () => {
     const calls = fakeApi({ status: 200 });
     const t = show();
     await fill(t);
-    field(t.birthDate).setSelectionRange(2, 2);
-    await user.type(field(t.birthDate), "{Backspace}", { initialSelectionStart: 2 });
+    field(t.birthDate).focus();
+    field(t.birthDate).setSelectionRange(5, 5);
+    await user.keyboard("{Backspace}");
+    expect(field(t.birthDate).value).toBe("14.01.993");
     await user.click(button(t.continue));
     expect(errorOf(field(t.birthDate))).toBe(text("en").fieldErrors.birthDate);
     expect(calls).toHaveLength(0);
-  });
-
-  it("AC-02-33: Backspace right after a dot steps over it", async () => {
-    const t = show();
-    const input = field(t.birthDate);
-    await user.type(input, "14051993");
-    input.setSelectionRange(3, 3);
-    await user.keyboard("{Backspace}");
-    expect([input.value, input.selectionStart]).toEqual(["14.05.1993", 2]);
-  });
-
-  it("AC-02-33: a pasted 14.5.1993 becomes 14.05.1993, also over another date", async () => {
-    const t = show();
-    const input = field(t.birthDate);
-    await user.click(input);
-    await user.paste("14.5.1993");
-    expect(input.value).toBe("14.05.1993");
-    input.select();
-    await user.paste("1.5.1993");
-    expect(input.value).toBe("01.05.1993");
   });
 });
 

@@ -61,12 +61,18 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
   function changeBirthDate(event: ChangeEvent<HTMLInputElement>) {
     const input = event.target;
     const { inputType } = event.nativeEvent as InputEvent;
-    // Autofill has no input type. Like a paste, it brings a whole date.
-    const pasted = !inputType || inputType === "insertFromPaste" || inputType === "insertReplacementText";
-    const edit = editBirthDate(values.birthDate, input.value, input.selectionStart ?? input.value.length, pasted);
+    const kind =
+      inputType === "insertFromPaste" || inputType === "insertFromDrop"
+        ? "paste"
+        : inputType === "deleteContentForward"
+          ? "forward"
+          : !inputType || inputType === "insertReplacementText"
+            ? "autofill"
+            : "typing";
+    const edit = editBirthDate(values.birthDate, input.value, input.selectionStart ?? input.value.length, kind);
     // Written here, because the cursor would jump to the end if React changed the text later.
     input.value = edit.shown;
-    input.setSelectionRange(edit.caret, edit.caret);
+    input.setSelectionRange(edit.cursor, edit.cursor);
     change("birthDate", edit.shown);
   }
 
