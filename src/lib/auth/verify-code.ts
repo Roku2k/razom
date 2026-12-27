@@ -5,6 +5,7 @@ import { sessionCookie } from "./cookie";
 import { generateToken, hashCode, hashToken, sameHash } from "./crypto";
 import { resolveDeps, requireDb, requireSecret, type AuthDeps, type Db } from "./deps";
 import { ApiError, failureResponse, jsonResponse, requestLanguage, type ErrorCode } from "./http";
+import { profileComplete } from "@/lib/profile/complete";
 import { isFourDigits, normalizeAddress, pickFlow, readBody, type Flow } from "./validate";
 
 export const CODE_LIFETIME_MS = 120_000;
@@ -12,7 +13,7 @@ export const MAX_WRONG_ATTEMPTS = 5;
 export const SESSION_SECONDS = 30 * 24 * 3600;
 
 type Outcome =
-  | { ok: true; token: string; userId: string; isNewUser: boolean }
+  | { ok: true; token: string; userId: string; isNewUser: boolean; profileComplete: boolean }
   | { ok: false; code: ErrorCode; attemptsLeft?: number };
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -114,7 +115,7 @@ export async function handleVerifyCode(request: Request, rawDeps?: AuthDeps): Pr
         createdAt: current,
         expiresAt: new Date(current.getTime() + SESSION_SECONDS * 1000),
       });
-      return { ok: true, token, userId: user.id, isNewUser };
+      return { ok: true, token, userId: user.id, isNewUser, profileComplete: await profileComplete(tx, user) };
     });
 
     if (!outcome.ok) {
@@ -129,8 +130,7 @@ export async function handleVerifyCode(request: Request, rawDeps?: AuthDeps): Pr
       accessToken: outcome.token,
       expiresIn: SESSION_SECONDS,
       isNewUser: outcome.isNewUser,
-      // The profile spec (RAZ-20) replaces this.
-      profileComplete: false,
+      profileComplete: outcome.profileComplete,
     });
     response.headers.append("Set-Cookie", sessionCookie(outcome.token, SESSION_SECONDS));
     return response;

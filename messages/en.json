@@ -63,10 +63,74 @@
     "CODE_EXPIRED": "This code is no longer valid. Please request a new one.",
     "ACCOUNT_REMOVED": "This account has been removed.",
     "UNAUTHORIZED": "Please sign in again.",
-    "SERVICE_UNAVAILABLE": "Something went wrong. Please try again."
+    "SERVICE_UNAVAILABLE": "Something went wrong. Please try again.",
+    "BIRTHDATE_LOCKED": "The birth date is already saved and can't be changed.",
+    "EMAIL_LOCKED": "You sign in with this email address, so it can't be changed.",
+    "IMAGE_TOO_SMALL": "The photo is too small. It needs at least 400 × 400 pixels.",
+    "FILE_TOO_LARGE": "The photo is too large. Please choose another one.",
+    "UNSUPPORTED_FORMAT": "We couldn't open this photo. Please choose a JPG, PNG or WebP.",
+    "NOT_FOUND": "Not found."
   },
   "codeEmail": {
     "subject": "Your Razom code: {code}",
     "text": "Your code to sign in to Razom is {code}. It is valid for 2 minutes. If you didn't request it, you can ignore this email."
+  },
+  "fieldErrors": {
+    "firstName": "Enter your name: letters, up to 50 characters.",
+    "birthDate": "Please check the birth date.",
+    "age": "Razom is for people aged 20–45.",
+    "gender": "Please choose your gender.",
+    "interests": "Choose between 3 and 7 interests.",
+    "jobLine": "Up to 80 characters.",
+    "icebreakers": "Please check your answers: up to 120 characters each."
+  },
+  "interestGroups": {
+    "active": "Active",
+    "city": "City and sea",
+    "food": "Food",
+    "culture": "Culture",
+    "ideas": "Ideas and games"
+  },
+  "interests": {
+    "running": "Running",
+    "kickboxing": "Kickboxing",
+    "yoga": "Yoga",
+    "cycling": "Cycling",
+    "football": "Football",
+    "hiking": "Hiking",
+    "beach": "Sea and beach",
+    "travel": "Travel",
+    "sailing": "SUP and sailing",
+    "photography": "Photography",
+    "animals": "Animals",
+    "city_walks": "City walks",
+    "coffee": "Coffee",
+    "cooking": "Cooking",
+    "baking": "Baking",
+    "wine": "Wine",
+    "restaurants": "Restaurants",
+    "healthy_food": "Healthy food",
+    "books": "Books",
+    "movies": "Movies",
+    "music": "Music",
+    "theatre": "Theatre",
+    "art": "Art",
+    "history": "History",
+    "startups": "Startups",
+    "design": "Design",
+    "technology": "Technology",
+    "psychology": "Psychology",
+    "languages": "Languages",
+    "board_games": "Board games"
+  },
+  "icebreakers": {
+    "ideal_saturday": "My ideal Saturday is…",
+    "ask_me": "Ask me about…",
+    "lately": "Lately I've been into…",
+    "best_breakfast": "The best breakfast in Odesa is…",
+    "talk_for_hours": "I can talk for hours about…",
+    "favorite_place": "My favorite place in Odesa is…",
+    "learn_this_year": "This year I want to learn…",
+    "make_me_laugh": "It's easy to make me laugh if…"
   }
 }
