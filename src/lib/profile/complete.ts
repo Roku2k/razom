@@ -2,6 +2,9 @@ import { eq } from "drizzle-orm";
 import { photos, type users } from "@/db/schema";
 import type { Db } from "@/lib/auth/deps";
 
+/** The one log line of a failed profile request (spec 02, section 3). */
+export const LOG_PROFILE_FAILED = "Profile request failed";
+
 type Row = typeof users.$inferSelect;
 type Reader = Pick<Db, "select">;
 

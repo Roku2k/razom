@@ -129,6 +129,20 @@ describe("PUT /me/photo", () => {
     }
   });
 
+  it("AC-02-38: the server makes 4000 × 1000 into 1600 × 400, keeps 1600 × 400, and turns before it measures", async () => {
+    const u = await createUser(test);
+    const size = async (file: Buffer) => {
+      expect((await upload(u.token, file)).status).toBe(200);
+      const meta = await sharp((await stored(u.id)).data).metadata();
+      return [meta.width, meta.height];
+    };
+    expect(await size(await jpg(4000, 1000))).toEqual([1600, 400]);
+    expect(await size(await jpg(1600, 400))).toEqual([1600, 400]);
+    expect(await size(await jpg(4000, 3001))).toEqual([1080, 810]);
+    const lying = await solid(4000, 1000).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    expect(await size(lying)).toEqual([400, 1600]);
+  });
+
   it("AC-02-16: 4,194,304 bytes are accepted and one byte more gives 413", async () => {
     const u = await createUser(test);
     const base = await png(800, 800);

@@ -12,7 +12,7 @@ export async function generateMetadata({
 }: PageProps<"/[lang]/account">): Promise<Metadata> {
   const { lang } = await params;
   if (!isLocale(lang)) return {};
-  return { title: getTranslator(lang)("account.title") };
+  return { title: getTranslator(lang)("account.tabTitle") };
 }
 
 // Not static: the gate reads the cookie of each request, so this page is never served from a cache.

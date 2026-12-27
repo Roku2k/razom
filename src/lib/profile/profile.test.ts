@@ -325,6 +325,46 @@ describe("saving fields", () => {
   });
 });
 
+describe("control characters and lone surrogates", () => {
+  for (const [name, bad] of [["U+0000", "\u0000"], ["U+0085", "\u0085"], ["a lone surrogate", "\ud83d"]]) {
+    it(`AC-02-52: ${name} is removed from the texts and the rest is saved`, async () => {
+      const u = await createUser(test);
+      const res = await patchMe(deps, u.token, {
+        firstName: `Ole${bad}na`,
+        jobLine: `Tea${bad}cher 😀`,
+        icebreakers: [{ questionId: "ask_me", answer: `${bad}My${bad} trip` }],
+      });
+      expect(res.status).toBe(200);
+      expect(await json(await getMe(deps, u.token))).toMatchObject({
+        firstName: "Olena",
+        jobLine: "Teacher 😀",
+        icebreakers: [{ questionId: "ask_me", answer: "My trip" }],
+      });
+    });
+
+    it(`AC-02-52: ${name} in an email gives the text under email`, async () => {
+      const u = await createUser(test);
+      const res = await patchMe(deps, u.token, { email: `na${bad}me@example.com` }, { "accept-language": "en" });
+      expect(res.status).toBe(400);
+      expect((await json(res)).error.fields).toEqual({ email: messages.en.errors.INVALID_EMAIL });
+    });
+  }
+
+  it("AC-02-52: a text with only such characters counts as empty", async () => {
+    const u = await createUser(test);
+    const res = await patchMe(deps, u.token, { icebreakers: [{ questionId: "ask_me", answer: "\u0000 \u0001" }] });
+    expect(res.status).toBe(400);
+  });
+
+  it("AC-02-44: 80 and 120 emoji are saved", async () => {
+    const u = await createUser(test);
+    const answer = "😀".repeat(120);
+    const res = await patchMe(deps, u.token, { jobLine: "😀".repeat(80), icebreakers: [{ questionId: "ask_me", answer }] });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toMatchObject({ jobLine: "😀".repeat(80), icebreakers: [{ answer }] });
+  });
+});
+
 describe("complete profile", () => {
   const rest = { ...GOOD, interests: THREE };
 

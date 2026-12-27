@@ -114,6 +114,16 @@ describe("sending", () => {
     expect((await requestCode(deps, { phone: PHONE, extra: 1 })).status).toBe(200);
   });
 
+  it("AC-02-52: a control character or a lone surrogate in an email gives INVALID_EMAIL", async () => {
+    const deps = makeDeps(test, services);
+    for (const email of ["na\u0000me@example.com", "na\ud83dme@example.com"]) {
+      const res = await requestCode(deps, { email });
+      expect(res.status).toBe(400);
+      expect((await body(res)).error.code).toBe("INVALID_EMAIL");
+    }
+    expect(services.fetch).not.toHaveBeenCalled();
+  });
+
   it("AC-01-4: a missing setting or database gives 503 and nothing is sent", async () => {
     const deps = makeDeps(test, services);
     const attempt = async (input: unknown) => {
