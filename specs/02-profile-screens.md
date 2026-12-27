@@ -88,13 +88,15 @@ change the profile later.
   5th: `14`, `14.0`, `14.05`, `14.05.1`. A dot typed after one digit of the day or month puts a `0`
   before it, if it is typed at the end: `14.5.1993` becomes `14.05.1993`. Any other dot and all other characters are ignored.
   Backspace at the end removes the last digit, together with a dot in front of it.
-- Changes in the middle of the birth date. After every change the dots move to their places. The cursor has
-  the same number of digits on its left as before, plus the new ones, and stands before a dot, not after it.
+- Changes in the middle of the birth date. After every change the dots move to their places. The cursor stands
+  after the digits that were on its left and were not removed, plus the new ones, and before a dot, not after
+  it.
   - Backspace, Delete, cutting and typing over a selection remove the digits and never add a `0`. While a
     digit is missing, the later digits move one place to the left.
   - Backspace right after a dot and Delete right before a dot remove nothing. The cursor steps over the dot;
     only this Delete puts it after a dot.
-  - Digits are `0` to `9`. First the selected text is removed, then the new digits are added one by one; a
+  - Digits are `0` to `9`. First the selected text is removed, also when only ignored characters, such as
+    `a`, are typed or pasted over it. Then the new characters are added one by one; a
     digit that would be the 9th is ignored. A longer paste is therefore cut, not refused.
   - With only a dot selected, Backspace and cutting remove no digit and leave the cursor before the dot,
     Delete leaves it after the dot, and a new digit is added at that place.
@@ -102,8 +104,9 @@ change the profile later.
     selected text is removed. Otherwise it is ignored. Dots that are already in the field never add a `0`.
     The added `0` counts as a digit.
   - A date filled in by the browser counts as a paste over the whole text.
-  - The app looks at how the text changed, not at which key was pressed, because the keyboard of a phone
-    may not report keys. Any other change, such as deleting a whole word, is handled in the same way: from the
+  - The app does not use key events, because the keyboard of a phone may not send them. It uses the `input`
+    event: the text before and after the change, the cursor after it, and the `inputType`. Delete is the
+    `inputType` `deleteContentForward`. Any other change, such as deleting a whole word, is handled in the same way: from the
     old text to the new text, with the cursor where the browser put it.
   - A tap, a click or an arrow key changes no text, so the app does not move the cursor then. It may stand on
     either side of a dot.
@@ -117,6 +120,7 @@ change the profile later.
   | `14\|.05.1993` | Delete | `14.\|05.1993` |
   | `14.\|05.1993` | Delete | `14\|.51.993` |
   | `14.[05].1993`, the month selected | `12` | `14.12\|.1993` |
+  | `14.[05].1993`, the month selected | `a` | `14\|.19.93` |
   | `14\|.05.1993` | `9` | `14\|.05.1993` |
   | `1\|4.05.1993` | a dot | `1\|4.05.1993` |
   | `1\|0.51.993` | pasting `5` | `15\|.05.1993` |
@@ -330,9 +334,18 @@ replaced in tests; the calculation of the size is a separate function with its o
   the cursor (`selectionStart` and `selectionEnd`) is at `|`; after "then" the next change follows. One
   `input` event that replaces the whole text with `14.5.1993`, as when the browser fills it in, gives
   `14.05.1993`. With `14.01.993` in the field and the other fields right, **Continue** shows `fieldErrors.birthDate` and sends nothing.
-  As on a phone, `input` events without key events, with the `inputType` `deleteContentBackward`,
-  `insertText`, `deleteByCut`, `insertFromPaste` and `deleteWordBackward`, give the results of 5.1. Moving the
-  cursor with an arrow key to either side of a dot leaves it there.
+  The test also sends `input` events without key events, as a phone does:
+
+  | Text before | `inputType` | Text and cursor from the browser | Result |
+  |---|---|---|---|
+  | `14.05.1993` | `deleteContentBackward` | `14.0\|.1993` | `14.0\|1.993` |
+  | `14.05.1993` | `deleteContentForward` | `14\|05.1993` | `14.\|05.1993` |
+  | `14.01.993` | `insertText` | `14.06\|1.993` | `14.06\|.1993` |
+  | `14.05.1993` | `deleteByCut` | `14.\|.1993` | `14\|.19.93` |
+  | `10.51.993` | `insertFromPaste` | `15\|0.51.993` | `15\|.05.1993` |
+  | `14.05.1993` | `deleteWordBackward` | `14.\|.1993` | `14\|.19.93` |
+
+  Moving the cursor with an arrow key to either side of a dot leaves it there.
 - AC-02-34 (test): With the clock at 27 December 2026: an empty form of a Telegram account
   shows `fieldErrors.firstName`, `fieldErrors.birthDate`, `fieldErrors.gender` and
   `errors.INVALID_EMAIL` and sends nothing; `31.02.1993` and `14.05` show `fieldErrors.birthDate`; `28.12.2006`
