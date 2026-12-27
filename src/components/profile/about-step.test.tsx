@@ -141,6 +141,41 @@ describe("AC-02-33: changing the birth date in the middle", () => {
     });
   }
 
+  /** What a phone keyboard sends: only `input`, with the new text and the cursor already in place. */
+  const phone: [string, string, string, string][] = [
+    // [before, inputType, what the browser made of it, what the app shows]
+    ["14.05.1993", "deleteContentBackward", "14.0|.1993", "14.0|1.993"],
+    ["14.01.993", "insertText", "14.06|1.993", "14.06|.1993"],
+    ["14.05.1993", "deleteByCut", "14.|.1993", "14|.19.93"],
+    ["10.51.993", "insertFromPaste", "15|0.51.993", "15|.05.1993"],
+    ["14.05.1993", "deleteWordBackward", "14.|.1993", "14|.19.93"],
+  ];
+  for (const [before, inputType, browser, shown] of phone) {
+    it(`AC-02-33: ${inputType} without key events turns ${browser} into ${shown}`, () => {
+      const t = show();
+      const input = field(t.birthDate);
+      fireEvent.input(input, { target: { value: before } });
+      expect(input.value).toBe(before);
+      const cursor = browser.indexOf("|");
+      fireEvent.input(input, {
+        target: { value: browser.replace("|", ""), selectionStart: cursor, selectionEnd: cursor },
+        inputType,
+      });
+      expect(shownIn(input)).toBe(shown);
+    });
+  }
+
+  it("AC-02-33: an arrow key can put the cursor on either side of a dot", async () => {
+    const t = show();
+    const input = field(t.birthDate);
+    await user.type(input, "14051993");
+    input.setSelectionRange(1, 1);
+    for (const place of ["14|.05.1993", "14.|05.1993"]) {
+      await user.keyboard("{ArrowRight}");
+      expect(shownIn(input)).toBe(place);
+    }
+  });
+
   it("AC-02-33: a date filled in by the browser counts as a paste over the whole text", () => {
     const t = show();
     fireEvent.input(field(t.birthDate), { target: { value: "14.5.1993" } });
