@@ -34,7 +34,7 @@ describe("home page", () => {
       const html = await renderHome(lang);
       const m = messages[lang];
       expect(html).toMatch(new RegExp(`<h1[^>]*>${m.home.title}</h1>`));
-      expect(html).toContain(m.home.continue);
+      expect(html).toContain(m.home.signIn);
       expect(html).toContain(m.home.subtitle.replace("'", "&#x27;"));
       expect(html).toContain(`aria-label="${m.language.label}"`);
     });
@@ -50,9 +50,9 @@ describe("home page", () => {
       expect(current?.[1]).toBe(messages[lang].language[`${lang}Short`]);
     });
 
-    it(`AC-14-18: Continue is a link to /${lang}/sign-up`, async () => {
+    it(`AC-14-18: Sign in is a link to /${lang}/sign-up`, async () => {
       const html = await renderHome(lang);
-      expect(html).toMatch(new RegExp(`<a [^>]*href="/${lang}/sign-up"[^>]*>${messages[lang].home.continue}</a>`));
+      expect(html).toMatch(new RegExp(`<a [^>]*href="/${lang}/sign-up"[^>]*>${messages[lang].home.signIn}</a>`));
     });
 
     it(`AC-14-20: logo image with alt text, no other "Razom" in ${lang}`, async () => {

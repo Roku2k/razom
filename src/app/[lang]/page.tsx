@@ -36,7 +36,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         {t("home.subtitle")}
       </p>
       <Link href={`/${lang}/sign-up`} className={`${buttonClass} mt-8`}>
-        {t("home.continue")}
+        {t("home.signIn")}
       </Link>
     </PageShell>
   );
