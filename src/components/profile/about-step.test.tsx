@@ -100,6 +100,7 @@ describe("AC-02-33: changing the birth date in the middle", () => {
     ["14|.05.1993", [{ key: "{Delete}" }, "14.|05.1993"]],
     ["14.|05.1993", [{ key: "{Delete}" }, "14|.51.993"]],
     ["14.[05].1993", [{ key: "12" }, "14.12|.1993"]],
+    ["14.[05].1993", [{ key: "a" }, "14|.19.93"]],
     ["14|.05.1993", [{ key: "9" }, "14|.05.1993"]],
     ["1|4.05.1993", [{ key: "." }, "1|4.05.1993"]],
     ["1|0.51.993", [{ paste: "5" }, "15|.05.1993"]],
@@ -145,6 +146,7 @@ describe("AC-02-33: changing the birth date in the middle", () => {
   const phone: [string, string, string, string][] = [
     // [before, inputType, what the browser made of it, what the app shows]
     ["14.05.1993", "deleteContentBackward", "14.0|.1993", "14.0|1.993"],
+    ["14.05.1993", "deleteContentForward", "14|05.1993", "14.|05.1993"],
     ["14.01.993", "insertText", "14.06|1.993", "14.06|.1993"],
     ["14.05.1993", "deleteByCut", "14.|.1993", "14|.19.93"],
     ["10.51.993", "insertFromPaste", "15|0.51.993", "15|.05.1993"],
