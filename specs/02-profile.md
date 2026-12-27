@@ -42,7 +42,8 @@ RAZ-21.
 The body is a JSON object with one or more of the fields below. Fields that are not sent stay as
 they are. Other fields are ignored. All or nothing: with any error, nothing is saved.
 
-"Tidied" means: the text is normalized to Unicode NFC, then every run of whitespace, also line breaks, becomes one space, and spaces at both
+"Tidied" means: control characters (Unicode Cc) that are not whitespace and lone surrogates are
+removed, the text is normalized to Unicode NFC, then every run of whitespace, also line breaks, becomes one space, and spaces at both
 ends are removed. Lengths are counted in characters after that, not in bytes.
 
 | Field | Allowed | Text in `fields` if not |
