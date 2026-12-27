@@ -56,6 +56,7 @@ describe("AC-01-32: who sees what", () => {
         const html = renderToStaticMarkup(await SignUpGate({ lang }));
         expect(html).toContain(m.signIn.phoneTitle);
         expect(html).toContain(m.signIn.send);
+        expect(html).not.toContain(`aria-label="${m.language.label}"`);
       });
     }
 
@@ -80,6 +81,7 @@ describe("AC-01-32: who sees what", () => {
       expect(html).toContain(m.errors.SERVICE_UNAVAILABLE);
       expect(html).not.toContain("<h1");
       expect(html).not.toContain(m.account.signOut);
+      expect(html).toContain(`aria-label="${m.language.label}"`);
     });
 
     it(`AC-01-32: both pages have their tab titles, also in the 503 case (${lang})`, async () => {

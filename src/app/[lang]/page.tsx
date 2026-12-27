@@ -18,7 +18,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const t = getTranslator(lang);
 
   return (
-    <PageShell lang={lang}>
+    <PageShell lang={lang} languageSwitch>
       <div className="flex flex-1 items-center justify-center py-6">
         <Image
           src="/razom-logo.svg"

@@ -104,7 +104,7 @@ export async function AccountGate({ lang }: { lang: Locale }) {
 
   if (!profile.ok) {
     return (
-      <PageShell lang={lang}>
+      <PageShell lang={lang} languageSwitch>
         <ReloadOnReturn />
         <ServiceError lang={lang} />
       </PageShell>
@@ -114,7 +114,7 @@ export async function AccountGate({ lang }: { lang: Locale }) {
   const { user, photoUrl } = profile;
   const Profile = isProfileComplete(user, photoUrl !== null) ? FinishedProfile : UnfinishedProfile;
   return (
-    <PageShell lang={lang}>
+    <PageShell lang={lang} languageSwitch>
       <ReloadOnReturn />
       <LanguageSync lang={lang} saved={user.language} />
       <Profile lang={lang} user={user} photoUrl={photoUrl} />

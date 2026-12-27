@@ -39,7 +39,7 @@ change the profile later.
 
 ## 4. Rules for all three steps
 - Top: back button, progress bar and `profile.step` ("1 of 3"). The three steps have
-  no language switch, as in the picture; it is only on `/account`. Back goes to the step before; from step 1 to `/account`. It sends nothing. On steps 2
+  no language switch, as in the picture; it is on `/account` (14-languages.md, section 3.2). Back goes to the step before; from step 1 to `/account`. It sends nothing. On steps 2
   and 3, choices that were not saved are lost. The typed values of step 1 are kept in the browser (5.4).
 - The main button checks the values, saves with one `PATCH /me` and opens the next page. While it
   runs, the button shows `profile.saving`, a second press sends nothing, and the fields and the back

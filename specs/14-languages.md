@@ -29,6 +29,7 @@ Every screen built from now on works in Ukrainian and English from the start.
 - Not redirected: `/api/...`, `/_next/...` and files in `public/` (paths with a file extension).
 
 ### 3.2 Remembering the choice
+- Only the home page and `/<lang>/account` have the language switch. No other page has it.
 - Only the language switch saves the choice, in a cookie `razom_lang` with the value `uk` or
   `en`: `Path=/`, `Max-Age` of 365 days, `SameSite=Lax`.
 - Any other value in the cookie is treated as no choice.
@@ -77,9 +78,8 @@ the short and the full name, for example "UA, Українська". The current
 ### 3.5 Sign-up and "not found" pages
 `/<lang>/sign-up` is described in 01-sign-in-screens.md. It replaced the "coming soon" page.
 
-The "not found" page has the language switch in the same place as the home page, and no logo. Its
-heading and link are centered in the free space. The switch leads to the same path in the other
-language.
+The "not found" page has no language switch and no logo. Its heading and link are centered in the free
+space.
 
 ### 3.6 Look
 - **Font:** Manrope (Google Fonts, `latin` and `cyrillic`, weights 400 to 800) for the whole app.
@@ -135,8 +135,8 @@ language.
 - AC-14-18 (test): Given the home page in `uk` or `en`, then the Sign in button is a link to
   `/uk/sign-up` or `/en/sign-up`.
 - AC-14-19: removed; 01-sign-in-screens.md replaced the page.
-- AC-14-23 (test): When the "not found" page is rendered, then it shows the language switch and
-  no logo.
+- AC-14-23 (test): When the "not found" page is rendered, then it shows no language
+  switch and no logo.
 - AC-14-20 (test): Given the home page, then the logo is `razom-logo.svg` with `home.logoAlt` as
   its alternative text, and the visible text of the page contains no other "Razom".
 - AC-14-21 (test): `globals.css` contains the five colors from 3.6 with these values and no

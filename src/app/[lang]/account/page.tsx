@@ -21,7 +21,7 @@ export default async function Account({ params }: PageProps<"/[lang]/account">) 
   if (!isLocale(lang)) notFound();
 
   return (
-    <Suspense fallback={<PageShell lang={lang}>{null}</PageShell>}>
+    <Suspense fallback={<PageShell lang={lang} languageSwitch>{null}</PageShell>}>
       <AccountGate lang={lang} />
     </Suspense>
   );
