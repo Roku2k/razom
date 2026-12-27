@@ -6,6 +6,7 @@ import { generateCode, hashCode, hashIp } from "./crypto";
 import { resolveDeps, requireDb, requireSecret, type AuthDeps } from "./deps";
 import { ApiError, failureResponse, jsonResponse, requestLanguage } from "./http";
 import { flowKey, sendEmail, sendTelegram } from "./send";
+import { testCodeFor } from "./test-sign-in";
 import { normalizeAddress, pickFlow, readBody } from "./validate";
 
 const SEC = 1000;
@@ -43,13 +44,15 @@ export async function handleRequestCode(request: Request, rawDeps?: AuthDeps): P
 
     const db = requireDb(deps);
     const secret = requireSecret();
-    flowKey(flow);
+    // On dev, a test address gets a fixed code and nothing is sent (spec 00-test-sign-in).
+    const testCode = testCodeFor({ flow, address });
+    if (testCode === null) flowKey(flow);
 
     const current = now();
     const nowMs = current.getTime();
     const ip = clientIp(request);
     const ipHash = ip ? hashIp(secret, ip) : null;
-    const code = generateCode();
+    const code = testCode ?? generateCode();
     const id = randomUUID();
 
     // One transaction: lock, clean up, check the limits and save the row before sending.
@@ -115,7 +118,9 @@ export async function handleRequestCode(request: Request, rawDeps?: AuthDeps): P
 
     // Sending happens outside the transaction, so other addresses are not held up.
     try {
-      if (flow === "telegram") await sendTelegram(deps.fetch, deps.log, address, code);
+      if (testCode !== null) {
+        // Counts as sent.
+      } else if (flow === "telegram") await sendTelegram(deps.fetch, deps.log, address, code);
       else await sendEmail(deps.fetch, deps.log, locale, address, code);
     } catch (error) {
       try {

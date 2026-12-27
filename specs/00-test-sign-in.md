@@ -1,6 +1,6 @@
 # 00 — Test sign-in and test users on dev
 
-**Status:** draft (v1)
+**Status:** ready (v1)
 **Depends on:** _core.md, 00-database-connection.md, 01-sign-in.md, 01-sign-in-screens.md,
 02-profile.md, 02-profile-screens.md
 **API:** no change
