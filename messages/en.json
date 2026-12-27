@@ -4,7 +4,7 @@
     "title": "Breakfast with new people in Odesa",
     "subtitle": "Small groups, shared interests, one café at the weekend.",
     "logoAlt": "Razom",
-    "continue": "Continue"
+    "signIn": "Sign in"
   },
   "signIn": {
     "tabTitle": "Sign in to Razom",
@@ -40,15 +40,7 @@
     "signOut": "Sign out",
     "tabTitle": "My profile",
     "asGroup": "This is how your group will see you.",
-    "edit": "Edit profile",
-    "almostTitle": "Almost done",
-    "almostText": "Finish your profile to join a breakfast.",
-    "rowAbout": "About you",
-    "rowPhoto": "Photo",
-    "rowInterests": "Interests",
-    "rowDone": "done",
-    "rowMissing": "missing",
-    "finish": "Finish profile"
+    "edit": "Edit profile"
   },
   "language": {
     "label": "Language",
@@ -151,6 +143,7 @@
     "photoSending": "Uploading…",
     "photoDone": "Nice photo!",
     "photoChange": "Change",
+    "photoMissing": "Add a photo to continue.",
     "photoAlt": "Your photo",
     "firstName": "First name",
     "firstNamePlaceholder": "What should we call you?",

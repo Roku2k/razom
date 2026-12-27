@@ -44,7 +44,7 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
 
 | The function gives | `/sign-up` | `/account` |
 |---|---|---|
-| the account | sends to `/<lang>/account` | shows the page |
+| the account | sends to `/<lang>/account` | shows the page; an unfinished profile goes to a step (02-profile-screens.md, section 8) |
 | `UNAUTHORIZED` or `ACCOUNT_REMOVED` | shows the steps | sends to `/<lang>/sign-up` |
 | `SERVICE_UNAVAILABLE` | shows the steps | shows only `errors.SERVICE_UNAVAILABLE` |
 
@@ -54,8 +54,8 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
   returning people (02-profile-screens.md, section 3).
 - **Sign out** calls `/logout`; while it runs, the button cannot be pressed. With 204 or 401 it opens `/<lang>`. Otherwise it shows
   `errors.SERVICE_UNAVAILABLE` above the button.
-- `/sign-up` and `/account` use the page frame of spec 14 with the language switch (the profile steps
-  do not; see 02-profile-screens.md, section 4), and have their own tab title:
+- `/sign-up` and `/account` use the page frame of spec 14. Only `/account` has the language switch
+  (14-languages.md, section 3.2). Both have their own tab title:
   `signIn.tabTitle` and `account.tabTitle`, also in the 503 case.
 
 - `SameSite=Lax` keeps other sites from using the cookie for `POST`, `PATCH`, `PUT` and `DELETE`.
@@ -138,7 +138,6 @@ The address in the browser stays the same for all steps. The look is in the pict
 
 ### 5.3 Coming back to the page
 Many people leave the browser to read the code in Telegram, and the phone may reload the page.
-The language switch reloads it too.
 
 - The app saves in `sessionStorage`: the current step, both typed values, and for the last sent
   code its phone or email, the time it was sent and the end of the waiting time, and, if the field is locked,
@@ -163,7 +162,7 @@ The language switch reloads it too.
   it stays right after the phone was locked.
 - Phone, email, code and token are never put in the page address or written with `console`.
 - The icons are decoration (`aria-hidden`), because the text next to them says the same.
-- If the language is switched while a request runs, its answer is not shown; 5.3 applies.
+- If the page is reloaded or left while a request runs, its answer is not shown; 5.3 applies.
 - Every field has a visible label. Errors and `signIn.resent` are announced to screen readers, and
   an error is linked to its field. When a step opens, the keyboard focus moves to its field.
 - New colors in `globals.css`: `--sun-tint` `#FFF1C7` (icon and card), `--field-border` `#8A919C`,
@@ -215,6 +214,7 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
   no header and a wrong cookie, or neither → `UNAUTHORIZED`.
 - AC-01-32 (test): Every cell of the "who sees what" table in section 4 happens as
   described, in both languages, with one case for `ACCOUNT_REMOVED`. Both pages have their tab titles.
+  `/account` has the language switch, `/sign-up` does not.
 - AC-01-33 (test): The page opens on the phone step. Switching to email and back keeps both typed
   values.
 - AC-01-34 (test): Each example in the table of 5.1, ` 050 123-45-67` and `+380 (50) 123 45 67`

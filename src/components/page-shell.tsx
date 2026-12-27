@@ -6,29 +6,36 @@ import { LanguageSwitch } from "./language-switch";
 export const buttonClass =
   "flex h-14 w-full items-center justify-center rounded-2xl bg-ink text-base font-bold text-on-ink";
 
-/** Shared page frame: switch top right, optional leading item top left, content at most 390 px wide, scrolls on low screens. */
+/** Shared page frame: optional leading item top left, optional language switch top right, content at most 390 px wide, scrolls on low screens. */
 export function PageShell({
   lang,
   leading,
+  languageSwitch = false,
   children,
 }: {
   lang: Locale;
   /** Something at the top left, such as a back button. */
   leading?: ReactNode;
+  /** Only the home page and `/account` have the switch (spec 14-languages, section 3.2). */
+  languageSwitch?: boolean;
   children: ReactNode;
 }) {
   const t = getTranslator(lang);
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col px-6 pt-6 pb-7">
-      <div className={`flex items-center ${leading ? "justify-between" : "justify-end"}`}>
-        {leading}
-        <LanguageSwitch
-          locale={lang}
-          label={t("language.label")}
-          names={{ uk: t("language.uk"), en: t("language.en") }}
-          shortNames={{ uk: t("language.ukShort"), en: t("language.enShort") }}
-        />
-      </div>
+      {(leading || languageSwitch) && (
+        <div className={`flex items-center ${leading ? "justify-between" : "justify-end"}`}>
+          {leading}
+          {languageSwitch && (
+            <LanguageSwitch
+              locale={lang}
+              label={t("language.label")}
+              names={{ uk: t("language.uk"), en: t("language.en") }}
+              shortNames={{ uk: t("language.ukShort"), en: t("language.enShort") }}
+            />
+          )}
+        </div>
+      )}
       {children}
     </main>
   );

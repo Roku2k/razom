@@ -48,12 +48,12 @@ describe("message files", () => {
     expect(t("uk")("home.tabTitle")).toBe("Razom — сніданки з новими людьми в Одесі");
     expect(t("uk")("home.title")).toBe("Сніданки з новими людьми в Одесі");
     expect(t("uk")("home.subtitle")).toBe("Невеликі компанії, спільні інтереси, одна кав'ярня у вихідний.");
-    expect(t("uk")("home.continue")).toBe("Продовжити");
+    expect(t("uk")("home.signIn")).toBe("Увійти");
     expect(t("uk")("language.label")).toBe("Мова");
     expect(t("en")("home.tabTitle")).toBe("Razom — breakfast with new people in Odesa");
     expect(t("en")("home.title")).toBe("Breakfast with new people in Odesa");
     expect(t("en")("home.subtitle")).toBe("Small groups, shared interests, one café at the weekend.");
-    expect(t("en")("home.continue")).toBe("Continue");
+    expect(t("en")("home.signIn")).toBe("Sign in");
     expect(t("en")("language.label")).toBe("Language");
   });
 

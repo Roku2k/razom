@@ -5,7 +5,7 @@ import { navigate } from "@/lib/navigate";
 import { saveProfile } from "@/lib/profile/api";
 import { checkBirthDate, validateChanges, type Changes } from "@/lib/profile/fields";
 
-export type Field = "firstName" | "birthDate" | "gender" | "email" | "interests" | "jobLine" | "icebreakers";
+export type Field = "photo" | "firstName" | "birthDate" | "gender" | "email" | "interests" | "jobLine" | "icebreakers";
 type Errors = Partial<Record<Field, string>>;
 
 /** The element that gets the focus when the field has an error. */
@@ -40,15 +40,19 @@ export function useStepForm({ lang, fields, next }: { lang: Locale; fields: read
     if (first) setFocus({ id: fieldId(first) });
   }
 
-  /** The tidied values with the same rules as the server, or null after showing the errors. */
-  function check(values: Partial<Record<Field, unknown>>): Changes | null {
+  /**
+   * The tidied values with the same rules as the server, or null after showing the errors.
+   * `found` are errors that the page found itself.
+   */
+  function check(values: Partial<Record<Field, unknown>>, found: Errors = {}): Changes | null {
     const { changes, problems, birthDateOk } = validateChanges(values);
     if (birthDateOk && checkBirthDate(values.birthDate) === "age") {
       problems.push({ field: "birthDate", key: "fieldErrors.age" });
     }
     setFormError(false);
-    showErrors(Object.fromEntries(problems.map((p) => [p.field, t(p.key as "fieldErrors.age")])));
-    return problems.length === 0 ? changes : null;
+    const all = { ...found, ...Object.fromEntries(problems.map((p) => [p.field, t(p.key as "fieldErrors.age")])) };
+    showErrors(all);
+    return Object.keys(all).length === 0 ? changes : null;
   }
 
   /** Sends one `PATCH /me`. After 200 the next page opens and this one stays locked until then. */

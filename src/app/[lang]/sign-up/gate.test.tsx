@@ -18,7 +18,7 @@ vi.mock("@/lib/auth/page-session", () => ({ currentSession: vi.fn() }));
 vi.mock("@/db", () => ({ isDatabaseConfigured: () => true, getDb: () => ({}) }));
 vi.mock("@/lib/profile/complete", async (original) => ({
   ...(await original<typeof import("@/lib/profile/complete")>()),
-  findPhotoId: async () => null,
+  findPhotoId: async () => "p1",
 }));
 vi.mock("../../globals.css", () => ({}));
 
@@ -29,7 +29,7 @@ import { SignUpGate } from "./gate";
 import { generateMetadata as signUpMetadata } from "./page";
 
 const langs = ["uk", "en"] as const;
-const user = { id: "u1", signInMethod: "telegram", phone: "+380501234567", interests: [], icebreakers: [], language: "uk" };
+const user = { id: "u1", signInMethod: "telegram", phone: "+380501234567", email: "o@example.com", firstName: "Olena", birthDate: "1993-05-14", gender: "female", interests: ["art", "books", "wine"], icebreakers: [], language: "uk" };
 type Session = Awaited<ReturnType<typeof currentSession>>;
 const signedIn = { ok: true, user, tokenHash: "x" } as unknown as Session;
 const failed = (error: "UNAUTHORIZED" | "ACCOUNT_REMOVED" | "SERVICE_UNAVAILABLE"): Session => ({
@@ -56,13 +56,14 @@ describe("AC-01-32: who sees what", () => {
         const html = renderToStaticMarkup(await SignUpGate({ lang }));
         expect(html).toContain(m.signIn.phoneTitle);
         expect(html).toContain(m.signIn.send);
+        expect(html).not.toContain(`aria-label="${m.language.label}"`);
       });
     }
 
     it(`AC-01-32: /account with the account shows the profile page (${lang})`, async () => {
       givenSession(signedIn);
       const html = renderToStaticMarkup(await AccountGate({ lang }));
-      expect(html).toMatch(new RegExp(`<h1[^>]*>${m.account.almostTitle}</h1>`));
+      expect(html).toMatch(new RegExp(`<h1[^>]*>Olena, [0-9]+</h1>`));
       expect(html).toContain(`>${m.account.signOut}</button>`);
       expect(html).toContain(`aria-label="${m.language.label}"`);
     });
@@ -80,6 +81,7 @@ describe("AC-01-32: who sees what", () => {
       expect(html).toContain(m.errors.SERVICE_UNAVAILABLE);
       expect(html).not.toContain("<h1");
       expect(html).not.toContain(m.account.signOut);
+      expect(html).toContain(`aria-label="${m.language.label}"`);
     });
 
     it(`AC-01-32: both pages have their tab titles, also in the 503 case (${lang})`, async () => {

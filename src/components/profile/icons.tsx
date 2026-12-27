@@ -26,11 +26,3 @@ export function SwapIcon() {
     </svg>
   );
 }
-
-export function CheckIcon() {
-  return (
-    <svg width={14} height={14} {...common} strokeWidth={3}>
-      <path d="m5 12.5 4.5 4.5L19 7.5" />
-    </svg>
-  );
-}

@@ -11,10 +11,10 @@ import { navigate } from "@/lib/navigate";
 import { preparePhoto } from "@/lib/profile/prepare-photo";
 import { SignOutButton } from "@/components/sign-in/sign-out-button";
 import { AboutStep, type AboutProfile } from "./about-step";
-import { advance, alerts, button, errorOf, failure, fakeApi, field, flush, KEPT, langs, NEW, SAVED, setup, text, type Lang, type Reply } from "./harness";
+import { advance, alerts, button, EMPTY, errorOf, failure, fakeApi, field, flush, KEPT, langs, NEW, SAVED, setup, text, type Lang, type Reply } from "./harness";
 
 let user: UserEvent;
-const EMAIL_ACCOUNT: AboutProfile = { id: "account-2", firstName: null, birthDate: null, gender: null, photoUrl: null };
+const EMAIL_ACCOUNT: AboutProfile = { id: "account-2", firstName: null, birthDate: null, gender: null, photoUrl: "/api/v1/photos/p0", finished: false };
 
 beforeEach(() => {
   user = setup();
@@ -201,8 +201,20 @@ describe("AC-02-33: changing the birth date in the middle", () => {
 });
 
 describe("AC-02-34: checking in the browser", () => {
-  it("AC-02-34: an empty form shows four errors, sends nothing and moves the focus to the first name", async () => {
+  it("AC-02-34: an empty form shows all errors, sends nothing and moves the focus to the first one", async () => {
     const calls = fakeApi({ status: 200 });
+    show(EMPTY);
+    await user.click(button(text("en").profile.continue));
+    expect(alerts()).toEqual([
+      text("en").profile.photoMissing,
+      text("en").fieldErrors.firstName,
+      text("en").fieldErrors.birthDate,
+      text("en").fieldErrors.gender,
+      text("en").errors.INVALID_EMAIL,
+    ]);
+    expect(document.activeElement).toBe(photoInput());
+    cleanup();
+
     const t = show();
     await user.click(button(t.continue));
     const f = text("en").fieldErrors;
@@ -354,9 +366,9 @@ describe("AC-02-35: the birth date check", () => {
     });
   }
 
-  it("AC-02-36: with a saved birth date there is no panel, also at 46 and without a photo", async () => {
+  it("AC-02-36: with a saved birth date there is no panel, also at 46", async () => {
     const calls = fakeApi({ status: 200, body: {} });
-    const t = show({ ...SAVED, birthDate: "1980-01-01", photoUrl: null });
+    const t = show({ ...SAVED, birthDate: "1980-01-01" });
     await user.click(button(t.continue));
     await flush();
     expect(dialog()).toBeNull();
@@ -378,7 +390,7 @@ describe("the photo", () => {
     let answer!: (r: Response) => void;
     const sent = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
     vi.stubGlobal("fetch", sent);
-    const t = show();
+    const t = show(EMPTY);
     expect(screen.getByText(t.photoAdd)).toBeTruthy();
     const original = picture();
     await user.upload(photoInput(), original);
@@ -532,7 +544,15 @@ describe("coming back to the page", () => {
     expect(navigate).toHaveBeenCalledWith("/en/profile/interests");
   });
 
-  it("AC-02-49: back opens /account without a request, and the typed values win over the saved ones", async () => {
+  it("AC-02-49: with an unfinished profile back opens the start page without a request", async () => {
+    const calls = fakeApi({ status: 200 });
+    const t = show();
+    await user.click(button(t.back));
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/en");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("AC-02-49: with a finished profile back opens /account without a request, and the typed values win over the saved ones", async () => {
     const calls = fakeApi({ status: 200 });
     const t = show(SAVED);
     await user.clear(field(t.firstName));
@@ -568,6 +588,76 @@ describe("coming back to the page", () => {
   it("AC-02-55: an older kept birth date never replaces the saved one (EC-02-13)", async () => {
     await fill(show(), { date: "01.01.1990" });
     expect(field(again(SAVED).birthDate).value).toBe("14.05.1993");
+  });
+});
+
+describe("AC-02-61: the photo is required", () => {
+  for (const lang of langs) {
+    it(`AC-02-61: without a photo Continue shows the error under it and sends nothing (${lang})`, async () => {
+      const calls = fakeApi({ status: 200, body: { photoUrl: "/api/v1/photos/new" } }, { status: 200, body: {} });
+      const t = show(EMPTY, lang);
+      await fill(t);
+      await user.click(button(t.continue));
+      expect(alerts()).toEqual([t.photoMissing]);
+      expect(errorOf(photoInput())).toBe(t.photoMissing);
+      expect(document.activeElement).toBe(photoInput());
+      expect(dialog()).toBeNull();
+      expect(calls).toHaveLength(0);
+
+      await user.upload(photoInput(), picture());
+      await flush();
+      expect(alerts()).toEqual([]);
+      await user.click(button(t.continue));
+      await user.click(button(t.checkYes));
+      await flush();
+      expect(calls.map((c) => c.method)).toEqual(["PUT", "PATCH"]);
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(`/${lang}/profile/interests`);
+    });
+  }
+
+  it("AC-02-61: after an upload that failed Continue still asks for a photo", async () => {
+    const calls = fakeApi(failure(400, "IMAGE_TOO_SMALL"));
+    const t = show(EMPTY);
+    await fill(t);
+    await user.upload(photoInput(), picture());
+    await flush();
+    expect(alerts()).toEqual([text("en").errors.IMAGE_TOO_SMALL]);
+    await user.click(button(t.continue));
+    expect(alerts()).toEqual([t.photoMissing]);
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe("AC-02-62: signing out on step 1", () => {
+  for (const lang of langs) {
+    it(`AC-02-62: the link is there only while the profile is not finished (${lang})`, () => {
+      const name = text(lang).account.signOut;
+      show(NEW, lang);
+      expect(button(name)).toBeTruthy();
+      cleanup();
+      show(SAVED, lang);
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    });
+  }
+
+  it("AC-02-62: it signs out, deletes the typed values and opens the start page", async () => {
+    const t = show();
+    await fill(t);
+    expect(window.sessionStorage.getItem(KEPT)).not.toBeNull();
+    const sent = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", sent);
+    await user.click(button(text("en").account.signOut));
+    await flush();
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.getItem(KEPT)).toBeNull();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/en");
+  });
+
+  it("AC-02-62: it cannot be used while the step is saved", async () => {
+    fakeApi("hang");
+    const t = show({ ...SAVED, finished: false });
+    await user.click(button(t.continue));
+    expect(button(text("en").account.signOut).disabled).toBe(true);
   });
 });
 

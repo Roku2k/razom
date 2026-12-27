@@ -6,6 +6,7 @@ import { InterestsStep } from "@/components/profile/interests-step";
 import { ServiceError } from "@/components/profile/service-error";
 import { ReloadOnReturn } from "@/components/reload-on-return";
 import type { Locale } from "@/i18n/config";
+import { isProfileComplete } from "@/lib/profile/complete";
 import { currentProfile } from "@/lib/profile/page-profile";
 
 export type Step = "about" | "interests" | "icebreakers";
@@ -27,7 +28,8 @@ export async function ProfileGate({ lang, step }: { lang: Locale; step: Step }) 
     const { user, photoUrl } = profile;
     if (step === "about") {
       const { id, firstName, birthDate, gender, email } = user;
-      const about = { id, firstName, birthDate, gender, photoUrl };
+      const finished = isProfileComplete(user, photoUrl !== null);
+      const about = { id, firstName, birthDate, gender, photoUrl, finished };
       content = <AboutStep lang={lang} profile={user.signInMethod === "telegram" ? { ...about, email } : about} />;
     } else if (step === "interests") {
       content = <InterestsStep lang={lang} saved={user.interests} />;

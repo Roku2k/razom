@@ -176,43 +176,44 @@ describe("AC-02-46: the finished profile", () => {
   });
 
   it("AC-02-46: phone, email and birth date are not in the page", async () => {
-    for (const user of [FULL, { ...FULL, interests: [] }]) {
-      given(user);
-      const tree = await AccountGate({ lang: "en" });
-      const html = renderToStaticMarkup(tree);
-      for (const secret of ["501234567", "zq7@example.com", "1993", "14.05"]) expect(html).not.toContain(secret);
-      // The props of the components that run in the browser are part of the page too.
-      const clientProps = propsOf((tree.props.children as { type: unknown; props: unknown }[]).filter((c) =>
-        ["ReloadOnReturn", "LanguageSync", "SignOutButton"].includes((c.type as { name?: string }).name ?? ""),
-      ));
-      expect(clientProps).toContain('"saved":"en"');
-      for (const secret of ["501234567", "zq7@example.com", "1993"]) expect(clientProps).not.toContain(secret);
-    }
+    given(FULL);
+    const tree = await AccountGate({ lang: "en" });
+    const html = renderToStaticMarkup(tree);
+    for (const secret of ["501234567", "zq7@example.com", "1993", "14.05"]) expect(html).not.toContain(secret);
+    // The props of the components that run in the browser are part of the page too.
+    const clientProps = propsOf((tree.props.children as { type: unknown; props: unknown }[]).filter((c) =>
+      ["ReloadOnReturn", "LanguageSync", "SignOutButton"].includes((c.type as { name?: string }).name ?? ""),
+    ));
+    expect(clientProps).toContain('"saved":"en"');
+    for (const secret of ["501234567", "zq7@example.com", "1993"]) expect(clientProps).not.toContain(secret);
   });
 });
 
 describe("AC-02-47: the profile that is not finished", () => {
-  const cases: [string, Partial<typeof EMPTY>, boolean, boolean[], string][] = [
-    ["nothing saved", {}, false, [false, false, false], "about"],
-    ["only step 1 without a photo", ABOUT, false, [true, false, false], "about"],
-    ["everything but the photo", FULL, false, [true, false, true], "about"],
-    ["everything but the interests", { ...ABOUT, interests: ["art", "wine"] }, true, [true, true, false], "interests"],
-    ["everything but the email", { ...FULL, email: null }, true, [false, true, true], "about"],
+  const cases: [string, Partial<typeof EMPTY>, boolean, string][] = [
+    ["nothing saved", {}, false, "about"],
+    ["only step 1 without a photo", ABOUT, false, "about"],
+    ["everything but the photo", FULL, false, "about"],
+    ["everything but the interests", { ...ABOUT, interests: ["art", "wine"] }, true, "interests"],
+    ["everything but the email", { ...FULL, email: null }, true, "about"],
   ];
-  for (const [name, user, photo, done, step] of cases) {
+  for (const [name, user, photo, step] of cases) {
     for (const lang of langs) {
-      it(`AC-02-47: ${name} (${lang})`, async () => {
+      it(`AC-02-47: ${name}: /account sends to step ${step} (${lang})`, async () => {
         given(user, photo);
-        const m = messages[lang].account;
-        render(await AccountGate({ lang }));
-        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(m.almostTitle);
-        const rows = [...screen.getAllByRole("list").at(-1)!.children].map((li) => li.textContent);
-        const mark = (i: number) => (done[i] ? m.rowDone : m.rowMissing);
-        expect(rows).toEqual([m.rowAbout + mark(0), m.rowPhoto + mark(1), m.rowInterests + mark(2)]);
-        expect(screen.getByRole("link", { name: m.finish }).getAttribute("href")).toBe(`/${lang}/profile/${step}`);
+        await expect(AccountGate({ lang })).rejects.toThrow(`REDIRECT /${lang}/profile/${step}`);
       });
     }
   }
+
+  it("AC-02-62: step 1 has the sign-out link only while something is missing", async () => {
+    for (const [user, photo, there] of [[FULL, true, false], [FULL, false, true], [{ ...FULL, interests: [] }, true, true]] as const) {
+      given(user as Partial<typeof EMPTY>, photo);
+      render(await pages.about.gate("en"));
+      expect(screen.queryByRole("button", { name: messages.en.account.signOut }) !== null).toBe(there);
+      cleanup();
+    }
+  });
 });
 
 it("AC-02-48: opening /en/account with the saved language uk sends one PATCH", async () => {

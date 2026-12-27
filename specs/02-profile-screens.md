@@ -12,12 +12,12 @@ EC-02-10.
 Where the picture and this text differ, the text wins.
 
 ## 1. Goal
-A new person completes a profile on their phone in a few minutes, sees what is still missing, and can
-change the profile later.
+A new person completes a profile on their phone in a few minutes, is taken to what is still missing, and
+can change the profile later.
 
 ## 2. User stories
 - US-02-4: As a new person, I want three short steps, so that I don't give up.
-- US-02-5: As a person without a good photo at hand, I want to add it later.
+- US-02-5: removed; the photo is required in step 1.
 - US-02-6: As a user, I want to see my profile the way my group will see it.
 
 ## 3. Pages
@@ -26,7 +26,7 @@ change the profile later.
 | `/<lang>/profile/about` | step 1 (section 5) |
 | `/<lang>/profile/interests` | step 2 (section 6) |
 | `/<lang>/profile/icebreakers` | step 3 (section 7) |
-| `/<lang>/account` | the finished profile or what is missing (section 8); replaces "You're signed in" |
+| `/<lang>/account` | the finished profile; an unfinished one goes to the step where something is missing (section 8); replaces "You're signed in" |
 
 - **Who sees what** works as for `/account` in 01-sign-in-screens.md, section 4: an account sees the
   page, `UNAUTHORIZED` and `ACCOUNT_REMOVED` go to `/<lang>/sign-up`, and `SERVICE_UNAVAILABLE` shows
@@ -39,7 +39,8 @@ change the profile later.
 
 ## 4. Rules for all three steps
 - Top: back button, progress bar and `profile.step` ("1 of 3"). The three steps have
-  no language switch, as in the picture; it is only on `/account`. Back goes to the step before; from step 1 to `/account`. It sends nothing. On steps 2
+  no language switch, as in the picture; it is on `/account` (14-languages.md, section 3.2). Back goes to the step before; from step 1 to
+  `/account` if the profile is complete, otherwise to the start page `/<lang>`. It sends nothing. On steps 2
   and 3, choices that were not saved are lost. The typed values of step 1 are kept in the browser (5.4).
 - The main button checks the values, saves with one `PATCH /me` and opens the next page. While it
   runs, the button shows `profile.saving`, a second press sends nothing, and the fields and the back
@@ -69,7 +70,7 @@ change the profile later.
   that the browser does not keep a copy of them either. A saved step then shows the saved values, with the panel
   of 5.2 closed. For values that were not saved, the same rules apply as for the back button of the page:
   step 1 keeps them, also when they were typed after an earlier save (5.4); steps 2 and 3 lose them.
-- New colors in `globals.css`: `--sun` `#FFC42E` (progress bar, chosen chips and gender, done marks) and
+- New colors in `globals.css`: `--sun` `#FFC42E` (progress bar, chosen chips and gender) and
   `--sun-soft` `#FFF8E6` (photo circle and icebreaker cards). Errors use `--danger` of
   01-sign-in-screens.md, section 6.
 - Everything fits on a screen 360 px wide without scrolling sideways, and buttons, chips and links are
@@ -137,7 +138,7 @@ change the profile later.
   | `14[.]01.993`, the dot selected | `6` | `14.6\|0.1993` |
 - `PATCH` has all fields of this step: first name, gender, and if they are on the page and not locked,
   birth date and email.
-- All of them are required. The photo is not: a person can continue without it.
+- All of them are required, and so is the photo (5.3).
 - A saved birth date is shown, cannot be changed, and has `profile.birthDateLocked` below instead of
   the hint. It is not sent or checked again, so a user who
   turned 46 can still save this step.
@@ -169,6 +170,12 @@ the page: `profile.checkTitle`, the date in words (`14 травня 1993`, `14 M
 - The hidden data of the original, such as the location, therefore never leaves the phone.
 - While it runs, the circle shows `profile.photoSending`, a new photo cannot be chosen, and **Continue**
   waits: it can be pressed only when the upload has ended.
+- The photo is required. **Continue** without a saved photo shows `profile.photoMissing` under the photo,
+  together with the errors of the other fields, and sends nothing. It replaces the error of an upload that
+  failed. Choosing a photo removes this error. The photo is
+  checked together with the fields and comes first in the order of the page, so it gets the focus first.
+  Without a photo the birth date panel (5.2) does not open. Only the browser checks this; on the server a
+  profile without a photo is not complete (02-profile.md).
 - Success: the new photo in the circle, `profile.photoDone` and `profile.photoChange`. A photo that was
   saved earlier is shown in the same way, with the same two texts, when the page opens.
 
@@ -192,6 +199,10 @@ then on the values of the step are kept as before. They are kept together with t
 same account; otherwise they are deleted. When kept values and saved values differ, the kept ones are shown, because
 they are what the person typed last. This is so for the first name, the gender and, if it is on the page,
 the email, also when a field was emptied. A saved birth date always wins. If `sessionStorage` cannot be used, everything else still works.
+
+### 5.5 Signing out
+While the profile is not complete, `account.signOut` stands under **Continue** and works as in
+01-sign-in-screens.md, section 4. It cannot be used while the step is being saved. With a complete profile it is only on `/account`.
 
 ## 6. Step 2: interests
 - The five groups and 30 interests of 02-profile.md, section 7, in that order. Each interest is a
@@ -223,16 +234,9 @@ the email, also when a field was emptied. A saved birth date always wins. If `se
 if there is one, the interests in their saved order, each icebreaker question with its answer,
 `account.asGroup`, the button `account.edit` → `/<lang>/profile/about`, and `account.signOut`.
 
-**Not complete:** `account.almostTitle`, `account.almostText` and three rows, each with a mark that says
-done or missing, also for screen readers (`account.rowDone`, `account.rowMissing`):
-
-| Row | Done when |
-|---|---|
-| `account.rowAbout` | first name, birth date, gender and email are saved |
-| `account.rowPhoto` | there is a photo |
-| `account.rowInterests` | at least 3 interests are saved |
-
-The button `account.finish` opens step 1 if one of the first two rows is missing, otherwise step 2.
+**Not complete:** the page is not shown. The server sends the person to `/<lang>/profile/about` if the first
+name, birth date, gender, email or photo is missing, otherwise to `/<lang>/profile/interests`. The page
+"Almost done" that the picture shows was removed.
 
 - The age is calculated by the server, as in 02-profile.md, section 3.
 - **Sign out** works as in 01-sign-in-screens.md, section 4.
@@ -263,6 +267,7 @@ surrogates. An email address with such a character is `INVALID_EMAIL`, also in `
 | `profile.photoSending` | Завантажуємо… | Uploading… |
 | `profile.photoDone` | Гарне фото! | Nice photo! |
 | `profile.photoChange` | Змінити | Change |
+| `profile.photoMissing` | Додайте фото, щоб продовжити. | Add a photo to continue. |
 | `profile.photoAlt` | Ваше фото | Your photo |
 | `profile.firstName` | Ім'я | First name |
 | `profile.firstNamePlaceholder` | Як до вас звертатися? | What should we call you? |
@@ -296,14 +301,6 @@ surrogates. An email address with such a character is `INVALID_EMAIL`, also in `
 | `account.tabTitle` | Мій профіль | My profile |
 | `account.asGroup` | Так вас бачитиме ваша група. | This is how your group will see you. |
 | `account.edit` | Редагувати профіль | Edit profile |
-| `account.almostTitle` | Майже готово | Almost done |
-| `account.almostText` | Завершіть профіль, щоб приєднатися до сніданку. | Finish your profile to join a breakfast. |
-| `account.rowAbout` | Про вас | About you |
-| `account.rowPhoto` | Фото | Photo |
-| `account.rowInterests` | Інтереси | Interests |
-| `account.rowDone` | готово | done |
-| `account.rowMissing` | ще немає | missing |
-| `account.finish` | Завершити профіль | Finish profile |
 
 | `icebreakerHints.` | Ukrainian | English |
 |---|---|---|
@@ -347,7 +344,7 @@ replaced in tests; the calculation of the size is a separate function with its o
 
   Moving the cursor with an arrow key to either side of a dot leaves it there.
 - AC-02-34 (test): With the clock at 27 December 2026: an empty form of a Telegram account
-  shows `fieldErrors.firstName`, `fieldErrors.birthDate`, `fieldErrors.gender` and
+  shows `profile.photoMissing`, `fieldErrors.firstName`, `fieldErrors.birthDate`, `fieldErrors.gender` and
   `errors.INVALID_EMAIL` and sends nothing; `31.02.1993` and `14.05` show `fieldErrors.birthDate`; `28.12.2006`
   and `27.12.1980` show `fieldErrors.age`; `27.12.2006` and `28.12.1980` open the panel; changing a field
   removes its error; the first wrong field gets the focus.
@@ -357,7 +354,7 @@ replaced in tests; the calculation of the size is a separate function with its o
   Escape and a tap outside close it, send nothing and put the focus in the birth date field. While the `PATCH`
   runs, these three do nothing. Tab stays inside the panel. After a 500 the panel is closed and the error is on the page. The age 21,
   33 and 25 gives `21 рік`, `33 роки`, `25 років`.
-- AC-02-36 (test): With a saved birth date there is no panel, also when the person is 46. Without a photo, step 1 can be saved.
+- AC-02-36 (test): With a saved birth date there is no panel, also when the person is 46.
 - AC-02-37 (test, one case per row): The answers in the table of section 4 show what it says, on each
   step where they can happen (`BIRTHDATE_LOCKED` and `EMAIL_LOCKED` only on step 1). Every `PATCH` and
   `PUT` has `Accept-Language` equal to the page language. While saving, a second press sends nothing.
@@ -382,12 +379,12 @@ replaced in tests; the calculation of the size is a separate function with its o
   sends `null` and `[]`. **Skip** sends nothing. Both open `/account`.
 - AC-02-46 (test): `/account` shows a complete profile as in section 8, without the job line and
   icebreakers if there are none. Phone, email and birth date are not in the page.
-- AC-02-47 (test): `/account` shows the three rows with the right marks for: nothing saved, only step 1
-  without a photo, everything but the photo, and everything but the interests. The button opens the
-  right step.
+- AC-02-47 (test): `/account` sends to the right step for: nothing saved, only step 1 without a photo,
+  everything but the photo, everything but the email, and everything but the interests.
 - AC-02-48 (test): Opening `/en/account` with the saved language `uk` sends one `PATCH` with
   `{"language": "en"}`; with `en` saved, nothing. If it fails, the page stays as it is.
-- AC-02-49 (test): Back goes to the step before, and from step 1 to `/account`, without a request. After
+- AC-02-49 (test): Back goes to the step before, and from step 1 to `/account` with a complete
+  profile or `/<lang>` with an unfinished one, without a request. After
   coming back to step 1 the typed values are there, also when others are saved.
 - AC-02-50 (test): Every field is found by its label, each error is linked to its field, chips have
   `aria-pressed`, and the panel has `role="dialog"` with its title as the name.
@@ -397,7 +394,7 @@ replaced in tests; the calculation of the size is a separate function with its o
   `email` in `fields` of `PATCH /me`.
 - AC-02-53 (manual): At 360 and 390 px wide, in both languages: (a) the elements and their order as in
   the picture, (b) `--sun` for chosen chips and gender,
-  progress and marks, and `--danger` for errors, (c) no sideways scrolling, (d) the panel fits on the screen, (e) buttons, chips and links at
+  progress, and `--danger` for errors, (c) no sideways scrolling, (d) the panel fits on the screen, (e) buttons, chips and links at
   least 44 px high.
 - AC-02-54 (manual): Valerii fills in his whole profile on his phone on dev, with one photo from the
   camera and one from the gallery, sees it on `/account`, changes the interests and signs out.
@@ -419,12 +416,16 @@ replaced in tests; the calculation of the size is a separate function with its o
 - AC-02-59 (test): Step 1 with a saved photo shows it in the circle, with `profile.photoDone` and
   `profile.photoChange`.
 - AC-02-60 (test): `globals.css` has `--sun: #FFC42E` and `--sun-soft: #FFF8E6`.
+- AC-02-61 (test): Without a photo, **Continue** on step 1 shows `profile.photoMissing` under the photo, moves
+  the focus there and sends nothing, also after an upload that failed. After an upload the step can be saved.
+- AC-02-62 (test): Step 1 has `account.signOut` only while the profile is not complete. It signs out,
+  deletes the typed values and opens `/<lang>`. It cannot be used while the step is saved.
 
 ## 12. Edge cases
 - EC-02-10: The face is not in the middle of the photo → it may be cut in the circle. Choosing a part of
   the photo comes later. Accepted.
 - EC-02-11: An Android phone cannot open a HEIC photo → `errors.UNSUPPORTED_FORMAT` (AC-02-40).
-- EC-02-12: The person closes the app after step 1 → `/account` shows what is missing (AC-02-47).
+- EC-02-12: The person closes the app after step 1, with a photo saved → `/account` opens step 2 (AC-02-47).
 - EC-02-13: The birth date was saved in another tab → `BIRTHDATE_LOCKED` under the field; after a reload
   the saved date is shown. No extra test.
 - EC-02-14: The person leaves step 1 while a photo is uploading → it may still be saved. Accepted.
@@ -438,7 +439,7 @@ replaced in tests; the calculation of the size is a separate function with its o
 ## 13. States
 | Profile | `/account` shows |
 |---|---|
-| not complete | the three rows and `account.finish` |
+| not complete | nothing; it sends to step 1 or 2 |
 | complete | the profile and `account.edit` |
 
 ## 14. Out of scope

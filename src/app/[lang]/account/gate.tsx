@@ -1,7 +1,6 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { PageShell } from "@/components/page-shell";
-import { CheckIcon } from "@/components/profile/icons";
 import { LanguageSync } from "@/components/profile/language-sync";
 import { ServiceError } from "@/components/profile/service-error";
 import { chipClass, primaryClass, titleClass } from "@/components/profile/styles";
@@ -59,42 +58,9 @@ function FinishedProfile({ lang, user, photoUrl }: Props) {
   );
 }
 
-function UnfinishedProfile({ lang, user, photoUrl }: Props) {
-  const t = getTranslator(lang);
-  const about = Boolean(user.firstName && user.birthDate && user.gender && user.email);
-  const photo = photoUrl !== null;
-  const rows = [
-    { key: "rowAbout", done: about },
-    { key: "rowPhoto", done: photo },
-    { key: "rowInterests", done: user.interests.length >= 3 },
-  ] as const;
-  return (
-    <>
-      <div className="flex flex-1 flex-col justify-center py-6">
-        <h1 className={titleClass}>{t("account.almostTitle")}</h1>
-        <p className="mt-3 text-base leading-normal text-ink-muted">{t("account.almostText")}</p>
-        <ul className="mt-6 flex flex-col gap-3">
-          {rows.map(({ key, done }) => (
-            <li key={key} className="flex min-h-14 items-center gap-3 rounded-2xl bg-surface-sunken px-4 font-semibold">
-              <span
-                aria-hidden="true"
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                  done ? "bg-sun" : "border-2 border-dashed border-field-border"
-                }`}
-              >
-                {done && <CheckIcon />}
-              </span>
-              <span>{t(`account.${key}`)}</span>
-              <span className="sr-only">{done ? t("account.rowDone") : t("account.rowMissing")}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <a href={`/${lang}/profile/${about && photo ? "interests" : "about"}`} className={primaryClass}>
-        {t("account.finish")}
-      </a>
-    </>
-  );
+/** The first step where something is missing. */
+function missingStep({ firstName, birthDate, gender, email }: SignedInUser, photoUrl: string | null) {
+  return firstName && birthDate && gender && email && photoUrl ? "interests" : "about";
 }
 
 /** Decides on the server, for each request, what `/account` shows (spec 02-profile-screens, section 8). */
@@ -104,7 +70,7 @@ export async function AccountGate({ lang }: { lang: Locale }) {
 
   if (!profile.ok) {
     return (
-      <PageShell lang={lang}>
+      <PageShell lang={lang} languageSwitch>
         <ReloadOnReturn />
         <ServiceError lang={lang} />
       </PageShell>
@@ -112,12 +78,13 @@ export async function AccountGate({ lang }: { lang: Locale }) {
   }
 
   const { user, photoUrl } = profile;
-  const Profile = isProfileComplete(user, photoUrl !== null) ? FinishedProfile : UnfinishedProfile;
+  if (!isProfileComplete(user, photoUrl !== null)) redirect(`/${lang}/profile/${missingStep(user, photoUrl)}`);
+
   return (
-    <PageShell lang={lang}>
+    <PageShell lang={lang} languageSwitch>
       <ReloadOnReturn />
       <LanguageSync lang={lang} saved={user.language} />
-      <Profile lang={lang} user={user} photoUrl={photoUrl} />
+      <FinishedProfile lang={lang} user={user} photoUrl={photoUrl} />
       <SignOutButton lang={lang} />
     </PageShell>
   );
