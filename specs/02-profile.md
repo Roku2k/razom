@@ -44,11 +44,12 @@ they are. Other fields are ignored. All or nothing: with any error, nothing is s
 
 "Tidied" means: control characters (Unicode Cc) that are not whitespace and lone surrogates are
 removed, the text is normalized to Unicode NFC, then every run of whitespace, also line breaks, becomes one space, and spaces at both
-ends are removed. Lengths are counted in characters after that, not in bytes.
+ends are removed. A character is one Unicode code point, and lengths are
+counted after tidying. Whitespace is what `\s` matches in JavaScript.
 
 | Field | Allowed | Text in `fields` if not |
 |---|---|---|
-| `firstName` | tidied, 1–50 characters; starts with a letter; only letters of any alphabet and their accents, spaces and `'` `’` `ʼ` `-` `.` | `fieldErrors.firstName` |
+| `firstName` | tidied, 1–50 characters; starts with a letter; only letters of any alphabet (`\p{L}`) and their accents (`\p{M}`), spaces and `'` `’` `ʼ` `-` `.` | `fieldErrors.firstName` |
 | `birthDate` | a real date as `YYYY-MM-DD`, not in the future | `fieldErrors.birthDate` |
 | | an age of 20 to 45 today, both included | `fieldErrors.age` |
 | `gender` | `female` or `male` | `fieldErrors.gender` |
@@ -95,7 +96,8 @@ never from its name or `Content-Type`.
 | 5 | All good | 200 `{"photoUrl": "/api/v1/photos/<id>"}` |
 
 The server makes a new picture with `sharp`, which becomes a direct dependency: turned upright as
-the hidden data says, at most 1080 px on the longer side, never enlarged and never cropped,
+the hidden data says, never enlarged and never cropped, made smaller by the larger one of 1080 ÷ longer
+side and 400 ÷ shorter side (so 4000 × 1000 becomes 1600 × 400),
 transparent parts white, only the first frame of an animation, JPEG with quality 82. The new file
 has no hidden data (EXIF, GPS, XMP, IPTC). The original is never stored.
 

@@ -46,7 +46,7 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
 |---|---|---|
 | the account | sends to `/<lang>/account` | shows the page |
 | `UNAUTHORIZED` or `ACCOUNT_REMOVED` | shows the steps | sends to `/<lang>/sign-up` |
-| `SERVICE_UNAVAILABLE` | shows the steps | shows `errors.SERVICE_UNAVAILABLE` instead of the title, text and button |
+| `SERVICE_UNAVAILABLE` | shows the steps | shows only `errors.SERVICE_UNAVAILABLE` |
 
 - A removed person can therefore never be sent back and forth. The old cookie stays until the next
   sign-in or sign-out; it opens nothing.
@@ -130,7 +130,7 @@ The address in the browser stays the same for all steps. The look is in the pict
 
 | Answer of `/verify` | What the person sees |
 |---|---|
-| 200 | the account page |
+| 200 | the page of section 4: step 1 of the profile for a new person, otherwise the account page |
 | 400 `INVALID_CODE` | `signIn.wrongCode` with `attemptsLeft`, red boxes. The digits stay, all selected, with the focus in the field. The first change removes the error and the red color: a typed or pasted digit replaces them all, Backspace deletes them all. Tapping the boxes changes nothing |
 | 410 `CODE_EXPIRED`, 429 `TOO_MANY_ATTEMPTS`, 403 `ACCOUNT_REMOVED` | the error's text. The field is emptied, and the field and **Continue** cannot be used until a new code is sent |
 | anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE`. The digits stay, and the person can press **Continue** again |
@@ -155,7 +155,8 @@ The language switch reloads it too.
 - If `sessionStorage` cannot be used, everything else still works.
 
 ## 6. Rules for all steps
-- Error texts come from the message files by the error's code, not from the API's `message`.
+- Error texts come from the message files by the error's code, not from the API's `message`. (The
+  profile steps also use the API's texts in `fields`; see 02-profile-screens.md.)
 - Every request, also `/verify` and `/logout`, sets `Accept-Language` to exactly `uk` or `en`, the language of the page.
 - A countdown looks like `0:45`, or `1:05:00` from one hour. It is calculated from the clock, so
   it stays right after the phone was locked.
@@ -252,7 +253,7 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
 - AC-01-48 (test): The code step shows `+380501234567` as `+380 50 123 45 67` and `+447700900123`
   unchanged, in an element that does not wrap, and an email in lower case.
 - AC-01-49 (test): `/verify` and `/logout` are called with `Accept-Language` equal to the page
-  language. During a full sign-in the page address does not change until the account page opens,
+  language. During a full sign-in the page address does not change until the next page opens,
   and no call of `console.log`, `info`, `warn` or `error` contains the phone, email, code or token.
 - AC-01-50 (test): `globals.css` has the three new colors with these values.
 - AC-01-46 (manual): At 360 and 390 px wide, in both languages, each step is checked for:
@@ -289,7 +290,7 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
 |---|---|
 | Phone | email (link or card), code (200 or a code still waiting), home (back) |
 | Email | phone (link), code (200 or a code still waiting), home (back) |
-| Code | phone or email (back or link), account page (200) |
+| Code | phone or email (back or link), step 1 of the profile or the account page (200) |
 
 ## 11. Out of scope
 - Profile screens (02-profile-screens.md) and the signed-in home page.
