@@ -44,7 +44,7 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
 
 | The function gives | `/sign-up` | `/account` |
 |---|---|---|
-| the account | sends to `/<lang>/account` | shows the page |
+| the account | sends to `/<lang>/account` | shows the page; an unfinished profile goes to a step (02-profile-screens.md, section 8) |
 | `UNAUTHORIZED` or `ACCOUNT_REMOVED` | shows the steps | sends to `/<lang>/sign-up` |
 | `SERVICE_UNAVAILABLE` | shows the steps | shows only `errors.SERVICE_UNAVAILABLE` |
 

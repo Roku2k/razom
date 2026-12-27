@@ -40,15 +40,7 @@
     "signOut": "Вийти",
     "tabTitle": "Мій профіль",
     "asGroup": "Так вас бачитиме ваша група.",
-    "edit": "Редагувати профіль",
-    "almostTitle": "Майже готово",
-    "almostText": "Завершіть профіль, щоб приєднатися до сніданку.",
-    "rowAbout": "Про вас",
-    "rowPhoto": "Фото",
-    "rowInterests": "Інтереси",
-    "rowDone": "готово",
-    "rowMissing": "ще немає",
-    "finish": "Завершити профіль"
+    "edit": "Редагувати профіль"
   },
   "language": {
     "label": "Мова",
@@ -151,6 +143,7 @@
     "photoSending": "Завантажуємо…",
     "photoDone": "Гарне фото!",
     "photoChange": "Змінити",
+    "photoMissing": "Додайте фото, щоб продовжити.",
     "photoAlt": "Ваше фото",
     "firstName": "Ім'я",
     "firstNamePlaceholder": "Як до вас звертатися?",

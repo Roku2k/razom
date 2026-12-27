@@ -9,10 +9,9 @@ import { sendPhoto, type ProfileAnswer } from "@/lib/profile/api";
 import { preparePhoto } from "@/lib/profile/prepare-photo";
 import { ErrorText } from "./error-text";
 import { CameraIcon } from "./icons";
+import { described, errorId, fieldId } from "./use-step-form";
 
 type PhotoError = "UNSUPPORTED_FORMAT" | "IMAGE_TOO_SMALL" | "FILE_TOO_LARGE" | "SERVICE_UNAVAILABLE";
-
-const ERROR_ID = "profile-photo-error";
 
 function errorOf(answer: ProfileAnswer | null): PhotoError {
   // Vercel refuses large requests with its own body, so every 413 counts.
@@ -25,18 +24,24 @@ function errorOf(answer: ProfileAnswer | null): PhotoError {
 /** The photo of step 1. A chosen photo is prepared and sent at once (section 5.3). */
 export function PhotoField({
   lang,
-  saved,
+  url,
+  missing,
   sending,
   onSending,
+  onSaved,
 }: {
   lang: Locale;
-  saved: string | null;
+  /** The saved photo. */
+  url: string | null;
+  /** The error when the person continues without a photo. */
+  missing: string | undefined;
   sending: boolean;
   onSending: (sending: boolean) => void;
+  onSaved: (url: string) => void;
 }) {
   const t = getTranslator(lang);
-  const [url, setUrl] = useState(saved);
   const [error, setError] = useState<PhotoError | null>(null);
+  const errorText = missing ?? (error ? t(`errors.${error}`) : undefined);
 
   async function upload(file: File) {
     onSending(true);
@@ -54,7 +59,7 @@ export function PhotoField({
       navigate(`/${lang}/sign-up`);
       return;
     }
-    if (answer?.status === 200 && answer.photoUrl) setUrl(answer.photoUrl);
+    if (answer?.status === 200 && answer.photoUrl) onSaved(answer.photoUrl);
     else setError(errorOf(answer));
     onSending(false);
   }
@@ -64,11 +69,11 @@ export function PhotoField({
       <label className="flex cursor-pointer items-center gap-4 rounded-2xl has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-ink">
         <input
           type="file"
+          id={fieldId("photo")}
           accept="image/*"
           className="sr-only"
           disabled={sending}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? ERROR_ID : undefined}
+          {...described(errorText, errorId("photo"))}
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) void upload(file);
@@ -101,7 +106,7 @@ export function PhotoField({
           </span>
         </span>
       </label>
-      <ErrorText id={ERROR_ID} text={error ? t(`errors.${error}`) : undefined} />
+      <ErrorText id={errorId("photo")} text={errorText} />
     </div>
   );
 }

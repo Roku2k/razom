@@ -6,6 +6,7 @@ import { birthDateFromIso, birthDateToIso, editBirthDate } from "@/lib/profile/b
 import type { Changes } from "@/lib/profile/fields";
 import { clearKept, keep, loadKept, type AboutValues } from "@/lib/profile/kept-values";
 import { BirthDatePanel } from "./birth-date-panel";
+import { SignOutButton } from "@/components/sign-in/sign-out-button";
 import { ErrorText } from "./error-text";
 import { PhotoField } from "./photo-field";
 import { StepFrame } from "./step-frame";
@@ -21,9 +22,11 @@ export type AboutProfile = {
   /** Only for an account that signs in by Telegram; otherwise the field is not on the page. */
   email?: string | null;
   photoUrl: string | null;
+  /** True when nothing of the profile is missing. */
+  finished: boolean;
 };
 
-const FIELDS: readonly Field[] = ["firstName", "birthDate", "gender", "email"];
+const FIELDS: readonly Field[] = ["photo", "firstName", "birthDate", "gender", "email"];
 const HINT_ID = "profile-birthDate-hint";
 
 /** Step 1: about you (spec 02-profile-screens, section 5). */
@@ -40,6 +43,7 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
     gender: profile.gender === "female" || profile.gender === "male" ? profile.gender : null,
     email: profile.email ?? "",
   });
+  const [photoUrl, setPhotoUrl] = useState(profile.photoUrl);
   const [sendingPhoto, setSendingPhoto] = useState(false);
   /** The checked values while the panel is open. */
   const [toConfirm, setToConfirm] = useState<Changes | null>(null);
@@ -76,12 +80,15 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
 
   function submit() {
     if (sendingPhoto || form.saving || toConfirm) return;
-    const changes = form.check({
-      firstName: values.firstName,
-      ...(locked ? {} : { birthDate: birthDateToIso(values.birthDate) }),
-      gender: values.gender,
-      ...(hasEmail ? { email: values.email } : {}),
-    });
+    const changes = form.check(
+      {
+        firstName: values.firstName,
+        ...(locked ? {} : { birthDate: birthDateToIso(values.birthDate) }),
+        gender: values.gender,
+        ...(hasEmail ? { email: values.email } : {}),
+      },
+      photoUrl ? {} : { photo: t("profile.photoMissing") },
+    );
     if (!changes) return;
     if (locked) void form.save(changes, { saved: clearKept });
     else setToConfirm(changes);
@@ -94,7 +101,7 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
         step={1}
         title={t("profile.aboutTitle")}
         text={t("profile.aboutText")}
-        back={`/${lang}/account`}
+        back={profile.finished ? `/${lang}/account` : `/${lang}`}
         saving={form.saving}
         covered={toConfirm !== null}
         onSubmit={submit}
@@ -110,10 +117,22 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
             >
               {form.saving ? t("profile.saving") : t("profile.continue")}
             </button>
+            {/* `/account`, which has this link too, opens only with a finished profile. */}
+            {!profile.finished && <SignOutButton lang={lang} disabled={form.saving} />}
           </>
         }
       >
-        <PhotoField lang={lang} saved={profile.photoUrl} sending={sendingPhoto} onSending={setSendingPhoto} />
+        <PhotoField
+          lang={lang}
+          url={photoUrl}
+          missing={errors.photo}
+          sending={sendingPhoto}
+          onSending={(sending) => {
+            setSendingPhoto(sending);
+            if (sending) form.clearErrors("photo");
+          }}
+          onSaved={setPhotoUrl}
+        />
 
         <div>
           <label htmlFor={fieldId("firstName")} className={labelClass}>

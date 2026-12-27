@@ -14,14 +14,18 @@ export const langs = ["uk", "en"] as const;
 export const START = Date.UTC(2026, 11, 27, 10);
 export const KEPT = "razom.profileAbout";
 
-export const NEW: AboutProfile = {
+/** A new account with nothing saved. */
+export const EMPTY: AboutProfile = {
   id: "account-1",
   firstName: null,
   birthDate: null,
   gender: null,
   email: null,
   photoUrl: null,
+  finished: false,
 };
+/** A new account that already has the photo, which step 1 needs. */
+export const NEW: AboutProfile = { ...EMPTY, photoUrl: "/api/v1/photos/p0" };
 export const SAVED: AboutProfile = {
   ...NEW,
   firstName: "Olena",
@@ -29,6 +33,7 @@ export const SAVED: AboutProfile = {
   gender: "female",
   email: "olena@example.com",
   photoUrl: "/api/v1/photos/p1",
+  finished: true,
 };
 
 export const failure = (status: number, code: string, extra: Record<string, unknown> = {}): Reply => ({
