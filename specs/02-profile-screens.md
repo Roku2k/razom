@@ -86,7 +86,7 @@ change the profile later.
 
 - **Typing the birth date:** the app keeps the digits, at most 8, and puts a dot before the 3rd and the
   5th: `14`, `14.0`, `14.05`, `14.05.1`. A dot typed after one digit of the day or month puts a `0`
-  before it: `14.5.1993` becomes `14.05.1993`. Any other dot and all other characters are ignored.
+  before it, if it is typed at the end: `14.5.1993` becomes `14.05.1993`. Any other dot and all other characters are ignored.
   Backspace at the end removes the last digit, together with a dot in front of it.
 - Changes in the middle of the birth date. After every change the dots move to their places. The cursor has
   the same number of digits on its left as before, plus the new ones, and stands before a dot, not after it.
@@ -96,12 +96,13 @@ change the profile later.
     only this Delete puts it after a dot.
   - Digits are `0` to `9`. First the selected text is removed, then the new digits are added one by one; a
     digit that would be the 9th is ignored. A longer paste is therefore cut, not refused.
-  - With only a dot selected, Backspace, Delete and cutting remove no digit, and a new digit is added at
-    that place.
-  - A typed dot is ignored when there is a digit on the right of the cursor. It can add a `0` only at the end.
-  - After a paste, also in the middle, only the dots in the pasted text can add a `0`, before the one digit
-    of the day or month on their left. A date filled in by the browser counts as
-    a paste over the whole text.
+  - With only a dot selected, Backspace and cutting remove no digit and leave the cursor before the dot,
+    Delete leaves it after the dot, and a new digit is added at that place.
+  - A dot, typed or pasted, can add a `0` only when no digit stands on the right of the cursor after the
+    selected text is removed. Otherwise it is ignored. Dots that are already in the field never add a `0`.
+    The added `0` counts as a digit.
+  - A date filled in by the browser counts as a paste over the whole text.
+  - The rules are the same for a keyboard on the screen of a phone.
 
   | Text, `\|` is the cursor | Change | Result |
   |---|---|---|
@@ -116,8 +117,15 @@ change the profile later.
   | `1\|4.05.1993` | a dot | `1\|4.05.1993` |
   | `1\|0.51.993` | pasting `5` | `15\|.05.1993` |
   | any date, all selected | pasting `14.5.1993` or `1405199312` | `14.05.1993\|` |
-  | `\|05.19.93` | pasting `5.` | `05\|.05.1993` |
+  | `\|05.19.93` | pasting `5.` | `5\|0.51.993` |
+  | `1\|4.05.1993` | pasting `5.` | `1\|4.05.1993` |
+  | `14.05.1\|93` | pasting `9.` | `14.05.19\|93` |
+  | `1\|` | a dot | `01\|` |
+  | `14.5\|` | a dot | `14.05\|` |
+  | `14\|` | pasting `.5.1993` | `14.05.1993\|` |
+  | `14.05.1\|` | a dot | `14.05.1\|` |
   | `14[.]05.1993`, the dot selected | Backspace | `14\|.05.1993` |
+  | `14[.]05.1993`, the dot selected | Delete | `14.\|05.1993` |
   | `14[.]01.993`, the dot selected | `6` | `14.6\|0.1993` |
 - `PATCH` has all fields of this step: first name, gender, and if they are on the page and not locked,
   birth date and email.
@@ -317,7 +325,7 @@ replaced in tests; the calculation of the size is a separate function with its o
   the cursor or the selection in the field, does the change with `user-event`, and checks the text and that
   the cursor (`selectionStart` and `selectionEnd`) is at `|`; after "then" the next change follows. One
   `input` event that replaces the whole text with `14.5.1993`, as when the browser fills it in, gives
-  `14.05.1993`. With `14.01.993` in the field, **Continue** shows `fieldErrors.birthDate` and sends nothing.
+  `14.05.1993`. With `14.01.993` in the field and the other fields right, **Continue** shows `fieldErrors.birthDate` and sends nothing.
 - AC-02-34 (test): With the clock at 27 December 2026: an empty form of a Telegram account
   shows `fieldErrors.firstName`, `fieldErrors.birthDate`, `fieldErrors.gender` and
   `errors.INVALID_EMAIL` and sends nothing; `31.02.1993` and `14.05` show `fieldErrors.birthDate`; `28.12.2006`
@@ -386,7 +394,7 @@ replaced in tests; the calculation of the size is a separate function with its o
   accident, such as the first name `Zorianna` and the job line `Qwertyjob`.
 - AC-02-57 (manual, by the developer or reviewer): With `next build` and `next start`, the answer for each
   of the four pages, opened by a signed-in account, has a `Cache-Control` header that contains `no-store`.
-- AC-02-58 (test): On step 1, a 400 with `fields` for `firstName` and `nickname` shows only the text under
+- AC-02-58 (test): On step 1, a 400 with `fields` for `firstName` and `nickname`, a made-up field, shows only the text under
   the first name. With `nickname` alone, `errors.SERVICE_UNAVAILABLE` is shown.
 - AC-02-59 (test): Step 1 with a saved photo shows it in the circle, with `profile.photoDone` and
   `profile.photoChange`.
