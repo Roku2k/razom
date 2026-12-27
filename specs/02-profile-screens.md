@@ -42,7 +42,8 @@ change the profile later.
   `/account`. Back goes to the step before; from step 1 to `/account`. It sends nothing. On steps 2
   and 3, choices that were not saved are lost. The typed values of step 1 are kept in the browser (5.4).
 - The main button checks the values, saves with one `PATCH /me` and opens the next page. While it
-  runs, the button shows `profile.saving` and a second press sends nothing.
+  runs, the button shows `profile.saving`, a second press sends nothing, and the fields and the back
+  button cannot be used.
 - A first check happens in the browser with the same rules and texts as in 02-profile.md, 4.1. The
   code of these rules is shared, not written twice, and "today" is the date in Europe/Kyiv here too.
   With a wrong value nothing is sent.
@@ -94,7 +95,8 @@ the page: `profile.checkTitle`, the date in words (`14 травня 1993`, `14 M
 - `profile.checkNo`, the Escape key or a tap outside closes the panel, saves nothing and puts the
   focus in the birth date field.
 - The panel is a dialog for screen readers, and the focus stays inside it.
-- While saving, `profile.checkYes` shows `profile.saving` and cannot be pressed again. If saving fails, the panel closes and the error is shown
+- While saving, `profile.checkYes` shows `profile.saving` and cannot be pressed again, and
+  `profile.checkNo`, Escape and a tap outside do nothing until the answer is there. If saving fails, the panel closes and the error is shown
   on the page.
 - The date in words comes from `Intl.DateTimeFormat` for `uk` and `en-GB` (day, long month, year),
   without `р.` at the end.
@@ -278,8 +280,8 @@ replaced in tests; the calculation of the size is a separate function with its o
 - AC-02-35 (test): With right values, **Continue** opens the panel with the date in words and the age,
   and sends nothing yet. `checkYes`, pressed twice, sends one `PATCH` and opens step 2: with first name,
   birth date, gender and email for a Telegram account, without email for an email account. `checkNo`,
-  Escape and a tap outside close it, send nothing and put the focus in the birth date field. Tab stays
-  inside the panel. After a 500 the panel is closed and the error is on the page. The age 21,
+  Escape and a tap outside close it, send nothing and put the focus in the birth date field. While the `PATCH`
+  runs, these three do nothing. Tab stays inside the panel. After a 500 the panel is closed and the error is on the page. The age 21,
   33 and 25 gives `21 рік`, `33 роки`, `25 років`.
 - AC-02-36 (test): With a saved birth date there is no panel, also when the person is 46. Without a photo, step 1 can be saved.
 - AC-02-37 (test, one case per row): The answers in the table of section 4 show what it says, on each
