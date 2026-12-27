@@ -1071,7 +1071,7 @@ components:
           examples: [29]
         photoUrl:
           type: string
-          format: uri
+          format: uri-reference
           examples: ['https://cdn.razom.app/photos/9c2e.jpg']
         interests:
           type: array

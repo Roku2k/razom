@@ -72,7 +72,7 @@ so they can meet new people offline.
 | Entity | Key fields |
 |--------|-----------|
 | User | id, signInMethod (telegram / email), phone (null for email accounts), email, firstName, birthDate (others see only the age), gender, interests, jobLine, icebreakers, language, profileCompletedAt, pausedUntil, removedAt (empty = not removed) |
-| Photo | id, userId, data |
+| Photo | id, userId, data, createdAt |
 | SignInCode | id, method, address, codeHash, ipHash, status (sending / sent / failed), wrongAttempts, createdAt, usedAt |
 | Session | tokenHash, userId, createdAt, expiresAt |
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |

@@ -42,12 +42,12 @@ RAZ-21.
 The body is a JSON object with one or more of the fields below. Fields that are not sent stay as
 they are. Other fields are ignored. All or nothing: with any error, nothing is saved.
 
-"Tidied" means: every run of whitespace, also line breaks, becomes one space, and spaces at both
+"Tidied" means: the text is normalized to Unicode NFC, then every run of whitespace, also line breaks, becomes one space, and spaces at both
 ends are removed. Lengths are counted in characters after that, not in bytes.
 
 | Field | Allowed | Text in `fields` if not |
 |---|---|---|
-| `firstName` | tidied, 1–50 characters; starts with a letter; only letters of any alphabet, spaces and `'` `’` `ʼ` `-` `.` | `fieldErrors.firstName` |
+| `firstName` | tidied, 1–50 characters; starts with a letter; only letters of any alphabet and their accents, spaces and `'` `’` `ʼ` `-` `.` | `fieldErrors.firstName` |
 | `birthDate` | a real date as `YYYY-MM-DD`, not in the future | `fieldErrors.birthDate` |
 | | an age of 20 to 45 today, both included | `fieldErrors.age` |
 | `gender` | `female` or `male` | `fieldErrors.gender` |
@@ -65,7 +65,7 @@ Checks, in this order:
 | # | Situation | Answer |
 |---|---|---|
 | 1 | Not a JSON object, or none of the fields above | 400 `VALIDATION_ERROR` without `fields` |
-| 2 | One or more fields are not allowed | 400 `VALIDATION_ERROR` with `fields`: each wrong field and its text |
+| 2 | One or more fields are not allowed | 400 `VALIDATION_ERROR` with `fields`: each wrong field and its text. An age outside 20–45 is reported under `birthDate` too |
 | 3 | A birth date is saved already and another one is sent | 409 `BIRTHDATE_LOCKED` |
 | 4 | The account signs in by email and another email is sent | 409 `EMAIL_LOCKED` |
 | 5 | All good | 200 with the profile |
@@ -73,6 +73,10 @@ Checks, in this order:
 - Sending the saved birth date or the sign-in email again is not an error and changes nothing. For
   the saved birth date the age is not checked again, so a user who turned 46 has no problem
   (FR-02.2).
+- The checks go in order: if a birth date is saved and another one with a wrong age is sent, the answer
+  is 400, not 409.
+- Two requests at the same moment that change different fields are both saved.
+- `language` is only stored here. How the language switch uses it is decided in RAZ-21.
 - Two requests that set different birth dates at the same moment: the first one is saved, the other
   gets `BIRTHDATE_LOCKED`.
 - The email of a Telegram account is not verified and may be used by another account too.
@@ -104,8 +108,8 @@ Vercel itself refuses requests above 4.5 MB with 413 and its own body. The scree
 - The owner gets 200 with the JPEG. Everyone else gets 404 `NOT_FOUND`, the same as for an unknown
   ID or a text that is not an ID. The matching spec will add members of the same breakfast.
 - Headers: `Content-Type: image/jpeg`, `X-Content-Type-Options: nosniff`,
-  `Cache-Control: private, no-cache` and `ETag: "<id>"`. If `If-None-Match` has this ETag → 304
-  without a body. Access is checked first, every time.
+  `Cache-Control: private, no-cache` and `ETag: "<id>"`. If `If-None-Match` is exactly this ETag, also
+  with `W/` in front → 304 without a body. Anything else → 200. Access is checked first, every time.
 
 ## 7. Fixed lists
 Approved by Valerii (RAZ-19). The IDs live in `src/lib/profile/`, the names in the message files as
@@ -219,7 +223,8 @@ the test with `sharp`; no photos of real people in the repo.
   and `phone` `null`.
 - AC-02-3 (test): Each field of 4.1 is saved with a valid value and returned by `GET /me`; fields
   that were not sent keep their values.
-- AC-02-4 (test): `firstName` `  Анна   Марія ` is saved as `Анна Марія`. `Д'Артаньян`, `Zoë`, `Ян`
+- AC-02-4 (test): `firstName` `  Анна   Марія ` is saved as `Анна Марія`. `Андрій` typed with a separate
+  accent (`и` and U+0306) is accepted. `Д'Артаньян`, `Zoë`, `Ян`
   and 50 letters are accepted; an empty text, `   `, 51 letters, `Anna1`, `-Anna`, `a@b.co` and a
   number are refused.
 - AC-02-5 (test): With the clock at 27 December 2026, noon in Kyiv, birth dates `2006-12-27` and
@@ -232,6 +237,9 @@ the test with `sharp`; no photos of real people in the repo.
 - AC-02-7 (test): After the birth date is saved, another one gives 409 and changes nothing, also not
   the other fields in the same request. The same one gives 200, also when the person is 46. Two
   different dates sent with `Promise.all` give one 200 and one 409.
+  Two different fields sent with `Promise.all` are both saved. PGlite runs these one after the
+  other, so the tests prove only the final state; the lock on the user's row is checked in review.
+  The same birth date alone in the request gives 200, and another date with a wrong age gives 400.
 - AC-02-8 (test): An email account gets 409 for another email and 200 for its own in capital letters.
   A Telegram account can change its email, also to one that another account uses.
 - AC-02-9 (test): 3 and 7 interests are accepted in the order sent; 2, 8, a repeated ID, an unknown ID
@@ -240,8 +248,8 @@ the test with `sharp`; no photos of real people in the repo.
 - AC-02-11 (test): Icebreakers: 0, 1 and 2 answers are accepted and replace the old ones; 3 answers,
   the same question twice, an unknown question, an empty answer and 121 characters are refused. A line
   break in an answer becomes a space.
-- AC-02-12 (test): Several wrong fields come back together in `fields`, in the request language, and
-  nothing is saved, also not the correct fields. `[]`, `{}`, `{"age": 30}` and text that is not JSON
+- AC-02-12 (test): Several wrong fields come back together in `fields`, with the texts of section 9 in
+  Ukrainian and with `Accept-Language: en` in English, and nothing is saved, also not the correct fields. `[]`, `{}`, `{"age": 30}` and text that is not JSON
   give 400 without `fields`. `null` is refused for every field except `jobLine`.
 - AC-02-13 (test): `profileComplete` becomes true only when the last of the six parts is set, tried
   once with the photo last and once with the interests last. `/auth/verify` then also says true.
@@ -250,10 +258,12 @@ the test with `sharp`; no photos of real people in the repo.
 - AC-02-15 (test): JPG, PNG and WebP are accepted, also with a wrong file name and `Content-Type`. A
   GIF, a PDF, a text file and a JPG cut in half give 415.
 - AC-02-16 (test): A 3000 × 2000 picture becomes a 1080 × 720 JPEG; 600 × 500 keeps its size; 400 × 400
-  is accepted; 399 × 800 gives `IMAGE_TOO_SMALL`. A file of 4,194,305 bytes and a picture of more
-  than 50 million pixels give 413.
+  is accepted; 399 × 800 gives `IMAGE_TOO_SMALL`. A file of 4,194,304 bytes and a
+  picture of exactly 50 million pixels are accepted; one byte more, or one row of pixels more, gives
+  413. A blank PNG is small enough for the pixel test.
 - AC-02-17 (test): A JPG with GPS data and the EXIF orientation 6 comes out upright, without EXIF, XMP
-  or IPTC. A transparent PNG comes out on white.
+  or IPTC. A transparent pixel comes out white (each color at least 253). A CMYK JPG comes out
+  as RGB, and an animated WebP as its first frame.
 - AC-02-18 (test): A new photo gets a new address and the old address gives 404. There is one row per
   user, and deleting the user deletes it.
 - AC-02-19 (test): `GET /photos/{id}` gives the owner the picture with the headers of section 6, and
@@ -262,8 +272,10 @@ the test with `sharp`; no photos of real people in the repo.
 - AC-02-20 (test): `GET /interests` gives the 30 interests of section 7 in this order, in Ukrainian
   and English. Every ID of section 7 has a text in both languages.
 - AC-02-21 (test): When the database fails after the sign-in check, each endpoint except `/interests`
-  gives 503 and logs exactly `Profile request failed`. No other test logs anything new.
-- AC-02-22 (test): The check of who is signed in does not read `photos.data`.
+  gives 503 and logs one line, exactly `Profile request failed`. The answers 200, 304, 400, 404,
+  409, 413 and 415 log nothing.
+- AC-02-22 (test): The check of who is signed in does not read `photos.data`: none of its
+  SQL statements names the table `photos`.
 - AC-02-23 (manual): After the merge, Neon shows the new columns and the empty `photos` table, the
   existing accounts are still there, and signing in on dev still works.
 
