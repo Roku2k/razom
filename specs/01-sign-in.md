@@ -60,6 +60,8 @@ Checks, in this order. The first one that fails gives the answer.
 
 - Unknown extra fields in the body are ignored. The `Content-Type` header is not checked.
 - The code is 4 random digits from a cryptographic random source, `0000` to `9999`.
+- Exception: for a test address on dev (00-test-sign-in.md, section 4) the code is the test code, nothing is
+  sent, and a missing key of the flow's service is no error.
 - The answer never says whether an account exists for the address.
 - A removed user gets a code like anyone else and learns about the removal in 4.2.
 

@@ -104,7 +104,7 @@ None. This spec adds no tables and no product states.
 - Tables for users, breakfasts or anything else.
 - Databases and migrations for `release` and prod. Until then `release` uses the dev
   database but never migrates it.
-- Test users and test data (separate ticket).
+- Test users (00-test-sign-in.md) and other test data (separate ticket).
 - Backups.
 
 ## 10. Success metrics
