@@ -296,7 +296,8 @@ the test with `sharp`; no photos of real people in the repo.
 - EC-02-3: A user turns 46 → nothing changes (FR-02.2). Covered by AC-02-7.
 - EC-02-4: Two photos are uploaded at the same moment → the last one saved stays; one row (AC-02-18).
 - EC-02-5: The person chose the wrong birth date or gender → support corrects it by hand (FR-02.3). The gender is
-  locked because the group rules depend on it: at most 3 women and 3 men.
+  locked because the group rules depend on it: at most 3 women and 3 men (`_core.md`, section 4).
+- EC-02-18: An account saved its gender before this rule existed → it is locked too, no migration is needed.
 
 ## 12. States
 | Profile | Becomes | When |
