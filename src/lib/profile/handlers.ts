@@ -139,7 +139,11 @@ export function handleUpdateMe(request: Request, rawDeps?: AuthDeps): Promise<Re
       if (changes.birthDate !== undefined && user.birthDate !== null && !sameDate) {
         throw new ApiError("BIRTHDATE_LOCKED");
       }
-      // 4. Another email for an account that signs in by email
+      // 4. Another gender than the saved one
+      if (changes.gender !== undefined && user.gender !== null && changes.gender !== user.gender) {
+        throw new ApiError("GENDER_LOCKED");
+      }
+      // 5. Another email for an account that signs in by email
       if (user.signInMethod === "email" && changes.email !== undefined && changes.email !== user.email) {
         throw new ApiError("EMAIL_LOCKED");
       }

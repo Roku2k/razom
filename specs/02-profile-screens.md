@@ -53,7 +53,7 @@ can change the profile later.
 |---|---|
 | 200 | the next page |
 | 400 with `fields` | each text under its field; fields that are not on the page are ignored |
-| 409 `BIRTHDATE_LOCKED` or `EMAIL_LOCKED` | the error's text under that field |
+| 409 `BIRTHDATE_LOCKED`, `GENDER_LOCKED` or `EMAIL_LOCKED` | the error's text under that field |
 | 401, 403 | the app opens `/<lang>/sign-up` |
 | anything else, also 400 without `fields` or only with fields that are not on the page, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` above the button |
 
@@ -82,7 +82,7 @@ can change the profile later.
 |---|---|
 | First name | `autocomplete="given-name"` |
 | Birth date | text field, number keyboard, always day, month, year; see below. `profile.birthDateHint` under it |
-| Gender | two buttons, none chosen at first; pressing the other one changes it, and it cannot be taken off again |
+| Gender | two buttons, none chosen at first; pressing the other one changes it until it is saved, and it cannot be taken off again. `profile.genderHint` under them |
 | Email | only if `signInMethod` is `telegram`; email keyboard, `autocomplete="email"` |
 
 - **Typing the birth date:** the app keeps the digits, at most 8, and puts a dot before the 3rd and the
@@ -136,12 +136,14 @@ can change the profile later.
   | `14[.]05.1993`, the dot selected | Backspace | `14\|.05.1993` |
   | `14[.]05.1993`, the dot selected | Delete | `14.\|05.1993` |
   | `14[.]01.993`, the dot selected | `6` | `14.6\|0.1993` |
-- `PATCH` has all fields of this step: first name, gender, and if they are on the page and not locked,
-  birth date and email.
+- `PATCH` has all fields of this step: first name, and if they are on the page and not locked,
+  birth date, gender and email.
 - All of them are required, and so is the photo (5.3).
 - A saved birth date is shown, cannot be changed, and has `profile.birthDateLocked` below instead of
   the hint. It is not sent or checked again, so a user who
   turned 46 can still save this step.
+- A saved gender is shown, both buttons are disabled, and `profile.genderLocked` is below instead of the hint. It is
+  not sent again.
 
 ### 5.2 Birth date check
 When the birth date is not saved yet and all fields are right, **Continue** first opens a panel over
@@ -197,8 +199,8 @@ birth date, gender and email in `sessionStorage` until the step is saved, the pe
 answer is 401 or 403. After saving, nothing is kept until the person changes a field of step 1 again; from
 then on the values of the step are kept as before. They are kept together with the account's ID and are filled in again only for the
 same account; otherwise they are deleted. When kept values and saved values differ, the kept ones are shown, because
-they are what the person typed last. This is so for the first name, the gender and, if it is on the page,
-the email, also when a field was emptied. A saved birth date always wins. If `sessionStorage` cannot be used, everything else still works.
+they are what the person typed last. This is so for the first name and, if it is on the page,
+the email, also when a field was emptied. A saved birth date and a saved gender always win. If `sessionStorage` cannot be used, everything else still works.
 
 ### 5.5 Signing out
 While the profile is not complete, `account.signOut` stands under **Continue** and works as in
@@ -276,6 +278,8 @@ surrogates. An email address with such a character is `INVALID_EMAIL`, also in `
 | `profile.birthDateHint` | Razom для людей 20–45 років | Razom is for people aged 20–45 |
 | `profile.birthDateLocked` | Дату народження змінити не можна. | The birth date can't be changed. |
 | `profile.gender` | Стать | Gender |
+| `profile.genderHint` | Після збереження змінити не можна. | You can't change it after saving. |
+| `profile.genderLocked` | Стать змінити не можна. | The gender can't be changed. |
 | `profile.female` | Жінка | Woman |
 | `profile.male` | Чоловік | Man |
 | `profile.email` | Пошта для нагадувань | Email for reminders |
@@ -323,7 +327,8 @@ replaced in tests; the calculation of the size is a separate function with its o
 - AC-02-31 (test): After a correct code, `isNewUser` true opens `/<lang>/profile/about` and false
   opens `/<lang>/account`.
 - AC-02-32 (test): Step 1 shows the saved values. The email field is there for a Telegram account and
-  not for an email account. A saved birth date is shown, cannot be changed and is not sent.
+  not for an email account. A saved birth date and a saved gender are shown, cannot be changed and are not sent.
+  Without a saved gender the buttons work and `profile.genderHint` is shown.
 - AC-02-33 (test): Typing `14051993`, `14.05.1993` and `14.5.1993` each shows `14.05.1993`; `a`, `-` and
   a 9th digit are ignored. From `14.05`, Backspace gives `14.0` and then `14`. `PATCH` gets
   `1993-05-14`. For every row of the table in 5.1, the test sets
@@ -356,7 +361,7 @@ replaced in tests; the calculation of the size is a separate function with its o
   33 and 25 gives `21 рік`, `33 роки`, `25 років`.
 - AC-02-36 (test): With a saved birth date there is no panel, also when the person is 46.
 - AC-02-37 (test, one case per row): The answers in the table of section 4 show what it says, on each
-  step where they can happen (`BIRTHDATE_LOCKED` and `EMAIL_LOCKED` only on step 1). Every `PATCH` and
+  step where they can happen (`BIRTHDATE_LOCKED`, `GENDER_LOCKED` and `EMAIL_LOCKED` only on step 1). Every `PATCH` and
   `PUT` has `Accept-Language` equal to the page language. While saving, a second press sends nothing.
 - AC-02-38 (test): The size function of the browser gives the three examples of 5.3, and 3024 × 4032 →
   810 × 1080. The server stores a 4000 × 1000 picture as 1600 × 400 and does not change the size of a
@@ -401,10 +406,10 @@ replaced in tests; the calculation of the size is a separate function with its o
 - AC-02-55 (test): On each of the four pages, `pageshow` with `persisted` true calls `location.reload()`
   exactly once, and with `persisted` false not at all. Then, for a Telegram account:
   step 1 is saved with the first name `Olena`, and `sessionStorage` has no values of the step. Step 1,
-  rendered again with the saved profile, shows the saved values and the locked birth date, without the
-  panel. The first name is changed to `Zorianna`, the other gender is chosen and another email is typed,
-  without saving. Step 1, rendered again with the same saved profile, shows these three new values and the
-  saved, locked birth date.
+  rendered again with the saved profile, shows the saved values with the birth date and the gender locked, without the
+  panel. The first name is changed to `Zorianna` and another email is typed,
+  without saving. Step 1, rendered again with the same saved profile, shows these two new values and the
+  saved, locked birth date and gender.
 - AC-02-56 (test): While all three steps are filled in and saved, also with a 400 and a 500 answer, no
   page address and no call of any `console` method contains the first name, birth date (as typed or as
   sent), email, job line or an answer. The test uses values that cannot be part of an address by
@@ -426,8 +431,8 @@ replaced in tests; the calculation of the size is a separate function with its o
   the photo comes later. Accepted.
 - EC-02-11: An Android phone cannot open a HEIC photo → `errors.UNSUPPORTED_FORMAT` (AC-02-40).
 - EC-02-12: The person closes the app after step 1, with a photo saved → `/account` opens step 2 (AC-02-47).
-- EC-02-13: The birth date was saved in another tab → `BIRTHDATE_LOCKED` under the field; after a reload
-  the saved date is shown. No extra test.
+- EC-02-13: The birth date or the gender was saved in another tab → `BIRTHDATE_LOCKED` or `GENDER_LOCKED` under the field; after a reload
+  the saved value is shown. No extra test.
 - EC-02-14: The person leaves step 1 while a photo is uploading → it may still be saved. Accepted.
 - EC-02-15: To change one thing, a user goes through the steps before it → accepted for the MVP; each
   step takes one press.

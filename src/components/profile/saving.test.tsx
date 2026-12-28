@@ -120,6 +120,18 @@ describe("AC-02-37: the answers of PATCH /me", () => {
     });
   }
 
+  it("AC-02-37: step 1, 409 GENDER_LOCKED shows its text under the buttons", async () => {
+    fakeApi(failure(409, "GENDER_LOCKED"));
+    const t = text("en").profile;
+    render(<AboutStep lang="en" profile={{ ...SAVED, gender: null }} />);
+    await user.click(button(t.male));
+    await user.click(button(t.continue));
+    await flush();
+    expect(alerts()).toEqual([text("en").errors.GENDER_LOCKED]);
+    expect(errorOf(screen.getByRole("group", { name: t.gender }))).toBe(text("en").errors.GENDER_LOCKED);
+    expect(document.activeElement).toBe(button(t.female));
+  });
+
   for (const [code, label] of [["BIRTHDATE_LOCKED", "birthDate"], ["EMAIL_LOCKED", "email"]] as const) {
     it(`AC-02-37: step 1, 409 ${code} shows its text under the field`, async () => {
       fakeApi(failure(409, code));

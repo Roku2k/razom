@@ -211,6 +211,27 @@ describe("saving fields", () => {
     expect((await patchMe(deps, u.token, { birthDate: "1980-12-01", firstName: "Оля" })).status).toBe(200);
   });
 
+  it("AC-02-7b: the gender can be set once; the same one is always fine", async () => {
+    const u = await createUser(test);
+    expect((await patchMe(deps, u.token, { gender: "female", birthDate: "1993-05-14" })).status).toBe(200);
+    const other = await patchMe(deps, u.token, { gender: "male", firstName: "Нова" });
+    expect(other.status).toBe(409);
+    expect((await json(other)).error).toMatchObject({
+      code: "GENDER_LOCKED",
+      message: "Стать уже збережено, змінити її не можна.",
+    });
+    expect(await userRow(u.id)).toMatchObject({ gender: "female", firstName: null });
+    expect((await patchMe(deps, u.token, { gender: "female", firstName: "Оля" })).status).toBe(200);
+    const both = await patchMe(deps, u.token, { gender: "male", birthDate: "1993-05-15" });
+    expect((await json(both)).error.code).toBe("BIRTHDATE_LOCKED");
+  });
+
+  it("AC-02-7b: both genders at the same moment give one 200 and one 409", async () => {
+    const u = await createUser(test);
+    const answers = await Promise.all(["female", "male"].map((gender) => patchMe(deps, u.token, { gender })));
+    expect(answers.map((a) => a.status).sort()).toEqual([200, 409]);
+  });
+
   it("AC-02-7: two different dates at the same moment give one 200 and one 409; different fields are both saved", async () => {
     const u = await createUser(test);
     const [a, b] = await Promise.all([
