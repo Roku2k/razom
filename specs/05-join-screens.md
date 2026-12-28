@@ -42,7 +42,10 @@ The server decides for each request what a page shows:
 - `Cache-Control` contains `no-store`, and a page that the browser brings back from its memory is loaded again, as in
   02-profile-screens.md, section 4.
 - `/home` and `/group` have no language switch (14-languages.md, section 3.2).
-- Tab titles, also in the 503 case: `home.joinTabTitle` and `group.tabTitle`.
+- Tab titles, always the same, also in the 503 case and after joining: `/home` has `home.joinTabTitle`, `/group` has
+  `group.tabTitle`, `/account` keeps its own.
+- The first name in `home.hello` comes from the signed-in account. No other value of the account goes to the browser on
+  `/home` and `/group`, except the saved language, which 3.1 needs on `/home`.
 
 ### 3.1 What changes in the other pages
 | Where | Before | Now |
@@ -81,7 +84,7 @@ The button sends `POST /breakfasts/join` with `Accept-Language` equal to the pag
 
 | Answer | What the person sees |
 |---|---|
-| 201, or 409 `ALREADY_JOINED` | `/<lang>/group` opens; until then the button stays as it is while running |
+| 201, or 409 `ALREADY_JOINED` | `/<lang>/group` opens with a full page load; until then the button keeps showing `home.joining` and cannot be tapped |
 | 409 `WEEKLY_LIMIT_REACHED` | the grey button and `home.joinAgain`, as above (the page was opened before the limit was reached) |
 | 422 `PROFILE_INCOMPLETE` | `/<lang>/home` opens again, and the server sends the person to the missing step |
 | 401, 403 | `/<lang>/sign-up` opens |
@@ -101,7 +104,7 @@ From top to bottom:
 2. A dark card:
    - `group.looking` with fewer than 3 members, `group.forming` with 3 or more;
    - the day and time, and `home.place`;
-   - five spots: one filled for each member, the others dashed (only decoration);
+   - five spots: one filled with an icon for each member, the others dashed. They are only decoration and hold no photos;
    - `group.count`; with fewer than 3 members also `group.needed`.
 3. `group.shared` with the interests that **all** members have, in the order of 02-profile.md, section 7. They are
    joined with `Intl.ListFormat` (type `conjunction`) for `uk` and `en-GB`: `Кава і Книги`, `Coffee and Books`. Not
@@ -123,9 +126,10 @@ group of 3 or more. The people see each other straight after joining (FR-05.8). 
   `Субота, 9 січня, 11:00` and `Saturday 9 January, 11:00`.
 - Names, job lines and answers are shown as text, never as HTML, and long words wrap.
 - No name, photo address or other personal data in the page address or in `console`.
-- Errors have `role="alert"`. Everything fits on a screen 360 px wide without scrolling sideways.
-- New colors in `globals.css`: `--on-ink-muted` `#C9CED8` (second text on dark cards) and `--success`
-  `#1F7A4D` (`home.joined`).
+- Errors have `role="alert"`. `home.joinAgain` is not an error: it is linked to the button with `aria-describedby`, and after
+  a tap it has `role="status"`. Everything fits on a screen 360 px wide without scrolling sideways.
+- New colors in `globals.css`: `--on-ink-muted` `#C9CED8` (second text on dark cards, whose
+  background is `--ink`) and `--success` `#1F7A4D` (`home.joined`, on `--surface-sunken`).
 
 ## 8. Texts
 | Key | Ukrainian | English |
@@ -166,8 +170,8 @@ group of 3 or more. The people see each other straight after joining (FR-05.8). 
 Screen tests work as in 01-sign-in-screens.md, section 8. Unless a criterion says otherwise, the clock is
 Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January.
 
-- AC-05-30 (test): Each of the 15 cells of the table in section 3 has one case in `uk` and one in `en`. All three pages have
-  their tab titles.
+- AC-05-30 (test): Each of the 15 cells of the table in section 3 has one case in `uk` and one in `en`. The tab titles are
+  as in section 3, for `/home` with and without a breakfast.
   `/home` and `/group` have no language switch.
 - AC-05-31 (test): After a correct code with `isNewUser` false, on `/sign-up` with an account, and after **Done** and
   **Skip** in step 3, the app opens `/<lang>/home`.
@@ -178,7 +182,8 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
 - AC-05-34 (test): `/home` without a breakfast shows the first name, the Join card and the three sentences; with
   a breakfast the joined card with date, count, one photo for each member and the link to the group, and no Join button.
 - AC-05-35 (test): **Join**, tapped twice, sends one `POST` with the language of the page and shows `home.joining`.
-- AC-05-36 (test, one case per row): The answers in the table of 5.1 show what it says. `nextAvailableWeek`
+- AC-05-36 (test, one case per row): The answers in the table of 5.1 show what it says. With no answer, the error appears after
+  20 seconds and not at 19.999 seconds. `nextAvailableWeek`
   `2027-01-16` shows `11 січня` and `11 January`; `2027-04-03` shows `29 березня` and `29 March`.
 - AC-05-36b (test): For a user who is `left` in the breakfast of Saturday 9 January, `/home` opened on Tuesday 5 January and on Sunday
   10 January 23:59 shows the grey button, which sends nothing when tapped, and `home.joinAgain` with `11 січня` or
@@ -191,13 +196,14 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
 - AC-05-39 (test): `group.shared` shows only interests of all members: with `coffee, books, yoga`, `books, coffee, art` and
   `coffee, books, wine` it is `Кава і Книги` and `Coffee and Books`. It is not shown with one member or with nothing in common.
 - AC-05-40 (test): What the server sends for `/home` and `/group`, that is the HTML and all values handed to components in the
-  browser, contains no phone, email, birth date, gender or user ID of any member.
+  browser, contains no phone, email, birth date, gender or user ID of any
+  member, also not of the user. Every such value in the test data is unique, so that it can be searched for.
 - AC-05-41 (test): The day and time are as in section 7 with the time zone `America/New_York` set in the test, for Saturday 9 January and
   Sunday 28 March 2027 (`Неділя, 28 березня, 11:00`), with the matching title.
 - AC-05-42 (test): A name, job line or answer with `<b>x</b>` is shown as text.
 - AC-05-43 (test): On `/home` and `/group`, `pageshow` with `persisted` true reloads once, with false not at all.
-- AC-05-44 (test): `/group` shows the group until 11:29:59 on the day, and sends to `/home` from 11:30:00.
-- AC-05-45 (test): `globals.css` has the two new colors.
+- AC-05-44 (test): `/group` shows the group on Saturday 9 January at 11:29:59 and sends to `/home` at 11:30:00.
+- AC-05-45 (test): `globals.css` has the two new colors with the values of section 7.
 - AC-05-46 (manual, by the developer or reviewer): With `next build` and `next start`, the answers for `/home` and `/group`
   have a `Cache-Control` header that contains `no-store`, and `/uk` and `/en` are still static.
 - AC-05-47 (manual, by the developer): At 360 and 390 px, in both languages, with 1 and 5 members: (a) the elements and
@@ -209,27 +215,32 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
 ## 10. Edge cases
 - EC-05-20: No answer to **Join** in 20 seconds, but the server saved it → the next tap gives `ALREADY_JOINED`, and the
   group opens (AC-05-36).
-- EC-05-21: The breakfast was joined in another tab → the same.
-- EC-05-22: The breakfast ends while `/group` is open → it stays until the page is loaded again; then `/home`.
+- EC-05-21: The breakfast was joined in another tab → the same (AC-05-36).
+- EC-05-22: The breakfast ends while `/group` is open → it stays until the page is loaded again; then `/home` (AC-05-44).
 - EC-05-23: The breakfast is over, but the week is not → the Join card has the grey button and the date
   (AC-05-36b).
-- EC-05-24: Somebody joins while the page is open → visible after the page is loaded again. Accepted for the MVP.
+- EC-05-24: Somebody joins while the page is open → visible after the page is loaded again. The same for somebody who leaves, whose photo may
+  then be missing. Accepted for the MVP, no test.
 - EC-05-25: A photo cannot be loaded → its circle stays yellow; the name is next to it. No extra test.
 - EC-05-27: The upcoming breakfast is cancelled → the Join card is shown without an explanation until F-07 adds one. Nothing
-  cancels breakfasts before that.
+  cancels breakfasts before that. The button works (AC-05-36b).
 - EC-05-28: A second tap while the first request is still running on the server → joins run one after another, so the second
   gets `ALREADY_JOINED` (05-join.md, AC-05-17b).
 - EC-05-29: A member without a photo → not possible, because joining needs one and photos cannot be deleted. If support
-  deletes one, the yellow circle is shown.
-- EC-05-26: The person opens the start page `/<lang>` while signed in → it shows **Sign in**, which leads to `/home`.
+  deletes one, the yellow circle is shown. No test.
+- EC-05-30: The nearest weekend can no longer be joined → "nearest" then means the first one that can (05-join.md, 4.3).
+- EC-05-31: A group of 3 or more with men only → `group.forming` too; the 12 h check decides (F-07). No test.
+- EC-05-32: The saved language differs and only `/group` is opened → nothing is saved; `/home` and `/account` do it. No test.
+- EC-05-26: The person opens the start page `/<lang>` while signed in → it shows **Sign in**, which leads to `/home`
+  (AC-05-31).
 
 ## 11. States
-| Upcoming breakfast | `/home` | **Group** in the menu |
-|---|---|---|
-| none | Join card | disabled |
-| none, weekly limit reached | Join card with the grey button and the date | disabled |
-| fewer than 3 members | joined card | "Looking for people" |
-| 3 to 5 members | joined card | "Your group is coming together" |
+| Upcoming breakfast | `/home` | `/group` | **Group** in the menu |
+|---|---|---|---|
+| none | Join card | sends to `/home` | disabled |
+| none, weekly limit reached | Join card with the grey button and the date | sends to `/home` | disabled |
+| fewer than 3 members | joined card | label `group.looking` | link |
+| 3 to 5 members | joined card | label `group.forming` | link |
 
 ## 12. Out of scope
 - Confirming and leaving, and their deadlines on the pages (F-06, RAZ-7). Until then nobody can leave in the app.

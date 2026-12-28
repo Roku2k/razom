@@ -29,7 +29,8 @@ Every screen built from now on works in Ukrainian and English from the start.
 - Not redirected: `/api/...`, `/_next/...` and files in `public/` (paths with a file extension).
 
 ### 3.2 Remembering the choice
-- Only the home page and `/<lang>/account` have the language switch. No other page has it.
+- Only the home page `/<lang>` and `/<lang>/account` have the language switch. No other page has it, also not
+  `/<lang>/home` (05-join-screens.md).
 - Only the language switch saves the choice, in a cookie `razom_lang` with the value `uk` or
   `en`: `Path=/`, `Max-Age` of 365 days, `SameSite=Lax`.
 - Any other value in the cookie is treated as no choice.
