@@ -670,7 +670,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ReportRequest'
             example:
-              memberId: m_3
+              memberId: 5d0c7a52-3f1e-4b8e-9c64-2a7f0e1b6d38
               reason: INAPPROPRIATE_BEHAVIOUR
               comment: Was rude and aggressive to another member
       responses:
@@ -990,8 +990,9 @@ components:
       type: string
       description: |
         `joined` -> `confirmed` -> `arrived`.
-        `left`: left the breakfast. `lost_spot`: did not confirm in time (not a no-show).
-        `no_show`: did not check in, or left after confirming after the 24 h check.
+        `left`: left the breakfast, at any time. If that counts as a no-show, it is recorded separately.
+        `lost_spot`: did not confirm in time (not a no-show).
+        `no_show`: confirmed but did not check in; set when the check-in window closes.
       enum: [joined, confirmed, arrived, left, lost_spot, no_show]
 
     CancelReason:
@@ -1069,7 +1070,7 @@ components:
         memberId:
           type: string
           description: Valid only within this breakfast (used for reports). Not the user's ID.
-          examples: [m_3]
+          examples: [5d0c7a52-3f1e-4b8e-9c64-2a7f0e1b6d38]
         firstName:
           type: string
           examples: [Olena]
@@ -1159,7 +1160,7 @@ components:
       properties:
         memberId:
           type: string
-          examples: [m_3]
+          examples: [5d0c7a52-3f1e-4b8e-9c64-2a7f0e1b6d38]
         reason:
           type: string
           enum: [INAPPROPRIATE_BEHAVIOUR, HARASSMENT, FAKE_PROFILE, SAFETY_CONCERN, OTHER]

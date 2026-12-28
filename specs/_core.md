@@ -50,7 +50,7 @@ so they can meet new people offline.
 - **Time zone:** all times are Europe/Kyiv.
 - **Slots:** Saturday or Sunday, 11:00.
 - **Group size:** 3–5 users.
-- **Group composition:** at least 1 woman. Women-only groups are allowed.
+- **Group composition:** at most 3 women and at most 3 men (spec 05), and at least 1 woman. Women-only groups are allowed.
   Men-only groups do not go ahead. Default target mix: 3 women + 2 men or 2 women + 3 men.
 - **Frequency:** one join per user and breakfast week (Monday to Sunday), also after leaving.
   A cancelled breakfast does not count (spec 05).

@@ -18,7 +18,9 @@ each other. This spec is the server part. The screens (FR-05.8, FR-05.9) get the
 
 ## 3. Words used here
 - **Active member:** a member whose status is `joined`, `confirmed`, `arrived` or `no_show`. A member
-  who is `left` or `lost_spot` is not active and takes no spot. A `no_show` can only exist after the start.
+  who is `left` or `lost_spot` is not active and takes no spot. Whoever leaves is stored as `left`, also after the
+  24 h check; the no-show that this can cause is counted separately (F-04). `no_show` as a status
+  is set only when the breakfast window closes.
 - **Slot:** a Saturday or Sunday at 11:00 in Kyiv.
 - **Breakfast week:** Monday 00:00 to Sunday 24:00 in Kyiv.
 - **Over:** the breakfast window has closed (30 minutes after the start).
@@ -59,12 +61,16 @@ A breakfast is **suitable** if all of this is true:
 From the suitable ones the server takes the first by this order:
 1. the earliest start;
 2. the most active members;
-3. the most of the user's interests that at least one active member shares;
+3. the most shared interests: how many of the user's interests at least one active member also has. With the
+   user's `coffee`, `books`, `yoga` and members with `coffee` and `coffee`, `books`, that is 2;
 4. the one that was created first; if that is equal too, the smaller ID.
 
 If none is suitable, the server creates a breakfast with this user in it, at the first slot that starts 48 hours
 or more from now. Joining closes 24 hours before the start, so a new group has at least 24 hours
 to find people. A slot can have any number of breakfasts.
+
+In a normal week that means the table below. In the two weeks when the clocks change, the 48 hours decide
+(AC-05-14).
 
 | Join is tapped | A new breakfast is created for |
 |---|---|
@@ -103,12 +109,14 @@ The fields are those of `Breakfast`, `BreakfastSummary` and `Member` in `openapi
 - `photoUrl` is the address of the member's photo; section 5.3 lets the group open it.
 - Members never get another member's phone, email, birth date, gender or user ID (FR-02.5).
 - `confirmDeadline` is 12 hours before the start.
+- A cancelled breakfast can still be opened by its active members.
 - `venue` and `cancelReason` are always `null`. The specs of F-08 and F-07 replace this.
 
 ### 5.2 `GET /me/breakfasts`
 - `upcoming`: breakfasts where the user is an active member and that are not cancelled and not over. By 4.1 there
   is at most one.
-- `past`: all breakfasts of the user that are over, also those the user left, newest first.
+- `past`: all breakfasts of the user that are over, with any `myStatus`, also `left` and `lost_spot`, newest first. For
+  those two the summary is all the user can see; `GET /breakfasts/{id}` gives 403.
 - A breakfast that the user left, or that was cancelled, is in neither list until it is over.
 - `membersCount` counts the active members.
 
@@ -163,7 +171,7 @@ is Monday 4 January 2027, 12:00 in Kyiv, and the profiles are complete. "Creates
 breakfast appears with this user as its only member.
 
 Joining:
-- AC-05-1 (test): All three endpoints give 401 without a session, 403 for a removed account and 503 without
+- AC-05-1 (test): `POST /breakfasts/join`, `GET /breakfasts/{id}` and `GET /me/breakfasts` give 401 without a session, 403 for a removed account and 503 without
   a database.
 - AC-05-2 (test): The first user to join gets 201 and creates a breakfast that starts at
   `2027-01-09T09:00:00Z`, with status `forming`, `confirmDeadline` `2027-01-08T21:00:00Z`, `myStatus`
@@ -182,30 +190,46 @@ Joining:
 Choosing:
 - AC-05-8 (test): With one man in a Saturday breakfast and two in a Sunday breakfast, a woman joins the Saturday one.
 - AC-05-9 (test): With two Saturday breakfasts of one and two members, the user joins the one with two. With
-  equal sizes, the one with more shared interests. With equal interests, the older one.
+  equal sizes, the one with more shared interests. With equal interests, the older one. With the same
+  creation time, the one with the smaller ID.
 - AC-05-10 (test): A breakfast with 5 active members is not chosen. When one of the 5 is `left` or `lost_spot`, it is.
 - AC-05-11 (test): With 3 women in the only breakfast, a fourth woman creates a new one at the same slot, and a
   man joins the existing one. The same with men and women exchanged.
 - AC-05-12 (test): For a breakfast on Saturday 9 January, joining on Friday 8 January at 10:59:59 puts the user in it, and at
   11:00:00 creates a breakfast for Sunday 10 January.
-- AC-05-13 (test): Without any breakfast, joining creates one for Saturday 9 January on Thursday 7 January 11:00:00,
-  for Sunday 10 January at 11:00:01 and on Friday 8 January 11:00:00, and for Saturday 16 January at
-  11:00:01.
-- AC-05-14 (test): When the clocks change: the Sunday slots of 28 March and 31 October 2027 are at `08:00Z`
-  and `09:00Z`. A breakfast is still created for them on the Friday before at 10:00:00 and 12:00:00 in Kyiv, and
-  no longer one second later.
+- AC-05-13 (test): Without any breakfast, joining creates one as in this table (January 2027, Kyiv time):
+
+  | Joined at | New breakfast on |
+  |---|---|
+  | Thursday 7, 11:00:00 | Saturday 9 |
+  | Thursday 7, 11:00:01 | Sunday 10 |
+  | Friday 8, 11:00:00 | Sunday 10 |
+  | Friday 8, 11:00:01 | Saturday 16 |
+
+- AC-05-14 (test): The same when the clocks change (2027, Kyiv time):
+
+  | Joined at | New breakfast on |
+  |---|---|
+  | Friday 26 March, 10:00:00 | Sunday 28 March, `08:00Z` |
+  | Friday 26 March, 10:00:01 | Saturday 3 April, `08:00Z` |
+  | Friday 29 October, 12:00:00 | Sunday 31 October, `09:00Z` |
+  | Friday 29 October, 12:00:01 | Saturday 6 November, `09:00Z` |
+
 - AC-05-15 (test): The pure function does not choose a breakfast with a member it must keep apart; it chooses the next
   suitable one, or says that a new one is needed.
 - AC-05-16 (test): Breakfasts with a status other than `forming` are not chosen.
 
 Saving:
-- AC-05-17 (test): The 12 test users join with `Promise.all`: all get 201, no breakfast has more than 5
-  members or more than 3 of one gender, and there are 3 breakfasts or fewer. The same user joining twice with `Promise.all` gets one 201 and one
-  409, and has one membership. PGlite runs these one after the other, so the lock is checked in review.
+- AC-05-17 (test): 6 women and then 6 men join: the breakfasts have 5, 5 and 2 members, and never more than
+  3 of one gender. The same with `Promise.all`.
+- AC-05-17b (test): The same user joining twice with `Promise.all` gets one 201 and one 409, and has one
+  membership.
+- AC-05-17c (test): The first statement in the transaction of a join takes one fixed database lock
+  (`pg_advisory_xact_lock`), before anything is read. PGlite has one connection and cannot show two joins that
+  really run in parallel, so this test proves the lock.
 - AC-05-18 (test): `joined` is recorded once per join, with the user's and the breakfast's ID, and not for
   refused joins. If saving the event fails, the answer is still 201.
-- AC-05-19 (test): If the database fails while the membership is saved, the answer is 503, no breakfast and no
-  membership remain, and the only log line is `Breakfast request failed`.
+- AC-05-19 (test): If the insert into `memberships` throws, the answer is 503, both tables stay empty, and the only log line is `Breakfast request failed`.
 
 Reading:
 - AC-05-20 (test): `GET /breakfasts/{id}` shows a member all active members in the order they joined, with only the fields
@@ -218,7 +242,8 @@ Reading:
 - AC-05-23 (test): A member of the same breakfast gets the photo with the headers of spec 02, and 304 with
   the right `If-None-Match`. After either of the two is `left`, the answer is 404, also with
   `If-None-Match`. An outsider gets 404.
-- AC-05-24 (test): Every text of section 8 exists in both languages, and the answers follow `Accept-Language`.
+- AC-05-24 (test): Each error of section 8 has exactly the text of the table: the Ukrainian one with
+  `Accept-Language: uk` and without the header, the English one with `en`.
 - AC-05-25 (manual): After the merge, Neon shows the two empty tables, and signing in on dev and the
   finished profile of `woman1@razom.test` still work.
 
@@ -241,6 +266,11 @@ Reading:
   over. Joining and the lists go by the time, so they still work. The app is not open to the public before that.
 - EC-05-10: `release` shares the database with dev, so its users and dev's test users can land in one group, until production gets
   its own database (spec 00).
+
+- EC-05-11: A second tap after a successful join gives `ALREADY_JOINED` → the screens treat that as joined and show
+  the breakfast (screens spec).
+- EC-05-12: An active member's account is removed → the member still counts and is still shown until the
+  F-12 spec changes that. Nothing in the app removes accounts yet.
 
 ## 11. States
 
