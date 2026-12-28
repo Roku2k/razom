@@ -78,7 +78,7 @@ so they can meet new people offline.
 | SignInCode | id, method, address, codeHash, ipHash, status (sending / sent / failed), wrongAttempts, createdAt, usedAt |
 | Session | tokenHash, userId, createdAt, expiresAt |
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
-| Breakfast | id, venueId, startsAt (Europe/Kyiv), status (forming / scheduled / confirmed / in_progress / held / not_held / cancelled), createdAt |
+| Breakfast | id, venueId, startsAt (Europe/Kyiv), status (forming / scheduled / confirmed / in_progress / held / not_held / cancelled), cancelReason, createdAt |
 | Membership | id, breakfastId, userId, status (joined / confirmed / left / lost_spot / arrived / no_show), joinedAt, confirmedAt, leftAt, hereAt, arrivedAt, failedAttempts, lockedUntil |
 | CheckInCode | breakfastId, code, holderUserId (null if every member left), createdAt, revokedAt (set when a handover replaces it) |
 | Venue | id, name, address |

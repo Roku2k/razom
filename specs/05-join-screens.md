@@ -101,6 +101,8 @@ The photos follow the same rule as
 the spots in section 6: at least three circles, the free ones dashed, and more only when more people join.
 
 ## 6. `/<lang>/group`
+From the 24 h check on, 07-checks.md, section 8, decides about the badge, the line and the free spots.
+
 From top to bottom:
 1. The title (`h1`): `group.titleSaturday` or `group.titleSunday`.
 2. A dark card:
@@ -229,7 +231,7 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
 - EC-05-24: Somebody joins while the page is open → visible after the page is loaded again. The same for somebody who leaves, whose photo may
   then be missing. Accepted for the MVP, no test.
 - EC-05-25: A photo cannot be loaded → its circle stays yellow; the name is next to it. No extra test.
-- EC-05-27: The upcoming breakfast is cancelled → the Join card is shown without an explanation until F-07 adds one. Nothing
+- EC-05-27: The upcoming breakfast is cancelled → the Join card is shown with the notice of 07-checks.md, section 7. Nothing
   cancels breakfasts before that. The button works (AC-05-36b).
 - EC-05-28: A second tap while the first request is still running on the server → joins run one after another, so the second
   gets `ALREADY_JOINED` (05-join.md, AC-05-17b).

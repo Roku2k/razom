@@ -7,6 +7,8 @@
 **Jira:** RAZ-7
 **Picture:** [specs/assets/06-confirm-leave.png](assets/06-confirm-leave.png). If the picture and the text differ, the text wins.
 
+07-checks.md, section 9, changes what happens from `confirmDeadline` on.
+
 ## 1. Goal
 A member can say "I'm coming", and a member whose plans change can leave before the others are sitting at the table
 without them. This spec has the server part and the screens.
