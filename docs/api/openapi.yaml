@@ -464,13 +464,13 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Error'
-          description: '`NOT_A_MEMBER`'
+          description: '`NOT_A_MEMBER`, `ACCOUNT_REMOVED`'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Error'
           description: |
-            `CONFIRM_CLOSED`: 12 h or less left; the spot is lost.
+            `CONFIRM_CLOSED`: 12 h or less left; the 12 h check releases the spot.
             `ALREADY_CONFIRMED`: also after the deadline.
             `BREAKFAST_CANCELLED`.
 
@@ -511,7 +511,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Error'
-          description: '`NOT_A_MEMBER`'
+          description: '`NOT_A_MEMBER`, `ACCOUNT_REMOVED`'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
