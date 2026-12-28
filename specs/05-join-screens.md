@@ -76,14 +76,15 @@ The button sends `POST /breakfasts/join` with `Accept-Language` equal to the pag
 
 | Answer | What the person sees |
 |---|---|
-| 201, or 409 `ALREADY_JOINED` | `/<lang>/group` opens |
+| 201, or 409 `ALREADY_JOINED` | `/<lang>/group` opens; until then the button stays as it is while running |
 | 409 `WEEKLY_LIMIT_REACHED` | `home.joinAgain` with the date in place of the button |
 | 422 `PROFILE_INCOMPLETE` | `/<lang>/home` opens again, and the server sends the person to the missing step |
 | 401, 403 | `/<lang>/sign-up` opens |
 | anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` above the button; the button works again |
 
 The date in `home.joinAgain` is the Monday of the week of `nextAvailableWeek`, five days before that Saturday: for
-`2027-01-16` it is `11 січня` or `11 January`.
+`2027-01-16` it is `11 січня` or `11 January`. It is not kept: after a reload the button is there again, and
+the next tap shows the date again.
 
 ### 5.2 Joined card
 `home.joined`, the day and time (section 7), `home.place`, the photos of the members, `group.count`, and the button
@@ -94,25 +95,27 @@ Free spots are empty dashed circles.
 From top to bottom:
 1. The title (`h1`): `group.titleSaturday` or `group.titleSunday`.
 2. A dark card:
-   - `group.looking` with fewer than 3 members, `group.ready` with 3 or more;
+   - `group.looking` with fewer than 3 members, `group.forming` with 3 or more;
    - the day and time, and `home.place`;
    - five spots: one filled for each member, the others dashed (only decoration);
    - `group.count`; with fewer than 3 members also `group.needed`.
-3. `group.shared` with the interests that **all** members have, in the order of 02-profile.md, section 7. Not
+3. `group.shared` with the interests that **all** members have, in the order of 02-profile.md, section 7. They are
+   joined with `Intl.ListFormat` (type `conjunction`) for `uk` and `en-GB`: `Кава і Книги`, `Coffee and Books`. Not
    shown with one member or without such an interest.
 4. `group.members`, and one card for each member, in the order of the API:
-   - the photo, with the first name as `alt`;
+   - the photo, with the first name as `alt`, also on the user's own card;
    - `Олена, 33`; for the user's own card `group.you` in place of name and age;
    - the job line, if there is one;
    - the interests in their saved order;
    - each icebreaker question with its answer.
 5. With one member: `group.alone` under the card.
 
-The people see each other straight after joining (FR-05.8). The page does not refresh by itself.
+No text says that the breakfast will surely take place: the 24 h and 12 h checks of `_core.md` can still cancel a
+group of 3 or more. The people see each other straight after joining (FR-05.8). The page does not refresh by itself.
 
 ## 7. Rules for both pages
 - **Day and time:** always in Europe/Kyiv, whatever the phone says. `Intl.DateTimeFormat` for `uk` and `en-GB`
-  gives weekday, day and long month, with a capital first letter, then a comma and the time:
+  gives weekday, day and long month in one text, with a capital first letter. After it come `, ` and the time, `11:00`:
   `Субота, 9 січня, 11:00` and `Saturday 9 January, 11:00`.
 - Names, job lines and answers are shown as text, never as HTML, and long words wrap.
 - No name, photo address or other personal data in the page address or in `console`.
@@ -141,13 +144,13 @@ The people see each other straight after joining (FR-05.8). The page does not re
 | `home.seeGroup` | Переглянути групу | See your group |
 | `home.howTitle` | Як це працює | How it works |
 | `home.how1` | Ми підбираємо групу: від 3 до 5 людей | We find you a group of 3 to 5 people |
-| `home.how2` | Сніданок відбудеться, якщо приєднаються щонайменше 3 людини | Breakfast goes ahead if at least 3 people join |
+| `home.how2` | Потрібно щонайменше 3 людини, інакше сніданок скасовується | At least 3 people are needed, otherwise the breakfast is cancelled |
 | `home.how3` | У кафе кожен платить за себе | Everyone pays for their own order at the café |
 | `group.tabTitle` | Моя група | My group |
 | `group.titleSaturday` | Сніданок у суботу | Saturday breakfast |
 | `group.titleSunday` | Сніданок у неділю | Sunday breakfast |
 | `group.looking` | Шукаємо людей | Looking for people |
-| `group.ready` | Група зібралася | Your group is ready |
+| `group.forming` | Група збирається | Your group is coming together |
 | `group.count` | У групі {count} з 5 | {count} of 5 joined |
 | `group.needed` | `{count, plural, one {Потрібна ще # людина} few {Потрібно ще # людини} other {Потрібно ще # людей}}` (ICU plural) | {count} more needed |
 | `group.shared` | Спільне для всіх: {interests} | You all share: {interests} |
@@ -159,12 +162,13 @@ The people see each other straight after joining (FR-05.8). The page does not re
 Screen tests work as in 01-sign-in-screens.md, section 8. Unless a criterion says otherwise, the clock is
 Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January.
 
-- AC-05-30 (test, one case per cell): The table in section 3 happens as described, in both languages, with the tab titles.
+- AC-05-30 (test): Each of the 15 cells of the table in section 3 has one case in `uk` and one in `en`. All three pages have
+  their tab titles.
   `/home` and `/group` have no language switch.
 - AC-05-31 (test): After a correct code with `isNewUser` false, on `/sign-up` with an account, and after **Done** and
   **Skip** in step 3, the app opens `/<lang>/home`.
 - AC-05-32 (test): Opening `/en/home` with the saved language `uk` sends one `PATCH /me` with `{"language": "en"}`; with
-  `en` saved, nothing.
+  `en` saved, and when `/home` sends the person to a profile step, nothing.
 - AC-05-33 (test): The menu is on the three pages, with the right item marked. **Group** is a link only with an
   upcoming breakfast; otherwise it has `aria-disabled="true"` and the description.
 - AC-05-34 (test): `/home` without a breakfast shows the first name, the Join card and the three sentences; with
@@ -173,13 +177,14 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
 - AC-05-36 (test, one case per row): The answers in the table of 5.1 show what it says. `nextAvailableWeek`
   `2027-01-16` shows `11 січня` and `11 January`; `2027-04-03` shows `29 березня` and `29 March`.
 - AC-05-37 (test): `/group` with 1, 2, 3 and 5 members: 1 and 2 show `group.looking` with "Потрібно ще 2 людини" and
-  "Потрібна ще 1 людина"; 3 and 5 show `group.ready` without `group.needed`. `group.alone` is shown only with 1.
+  "Потрібна ще 1 людина"; 3 and 5 show `group.forming` without `group.needed`. `group.alone` is shown only with 1.
 - AC-05-38 (test): Each member card shows the values of section 6, without the job line and icebreakers if there are none. The user's
   own card shows `group.you`. The order is that of the API.
 - AC-05-39 (test): `group.shared` shows only interests of all members: with `coffee, books, yoga`, `books, coffee, art` and
-  `coffee, books, wine` it is Coffee and Books. It is not shown with one member or with nothing in common.
-- AC-05-40 (test): The page of a member contains no phone, email, birth date, gender or user ID of any member.
-- AC-05-41 (test): The day and time are as in section 7 with the phone in New York, for Saturday 9 January and
+  `coffee, books, wine` it is `Кава і Книги` and `Coffee and Books`. It is not shown with one member or with nothing in common.
+- AC-05-40 (test): What the server sends for `/home` and `/group`, that is the HTML and all values handed to components in the
+  browser, contains no phone, email, birth date, gender or user ID of any member.
+- AC-05-41 (test): The day and time are as in section 7 with the time zone `America/New_York` set in the test, for Saturday 9 January and
   Sunday 28 March 2027 (`Неділя, 28 березня, 11:00`), with the matching title.
 - AC-05-42 (test): A name, job line or answer with `<b>x</b>` is shown as text.
 - AC-05-43 (test): On `/home` and `/group`, `pageshow` with `persisted` true reloads once, with false not at all.
@@ -187,8 +192,9 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
 - AC-05-45 (test): `globals.css` has the two new colors.
 - AC-05-46 (manual, by the developer or reviewer): With `next build` and `next start`, the answers for `/home` and `/group`
   have a `Cache-Control` header that contains `no-store`, and `/uk` and `/en` are still static.
-- AC-05-47 (manual, by the developer): At 360 and 390 px, in both languages, with 1 and 5 members: as in the picture, no scrolling
-  sideways, the menu covers nothing at the end of the page, links and buttons at least 44 px high.
+- AC-05-47 (manual, by the developer): At 360 and 390 px, in both languages, with 1 and 5 members: (a) the elements and
+  their order as in sections 4 to 6, (b) the page is not wider than the screen, (c) after scrolling to the end, the last
+  element ends above the menu, (d) links, buttons and menu items are at least 44 px high.
 - AC-05-48 (manual): On dev, Valerii joins as `woman1@razom.test` and as `man1@razom.test` on his phone; both are in the same
   group and see each other's profile and photo.
 
@@ -201,6 +207,12 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
   (AC-05-36).
 - EC-05-24: Somebody joins while the page is open → visible after the page is loaded again. Accepted for the MVP.
 - EC-05-25: A photo cannot be loaded → its circle stays yellow; the name is next to it. No extra test.
+- EC-05-27: The upcoming breakfast is cancelled → the Join card is shown without an explanation until F-07 adds one. Nothing
+  cancels breakfasts before that.
+- EC-05-28: A second tap while the first request is still running on the server → joins run one after another, so the second
+  gets `ALREADY_JOINED` (05-join.md, AC-05-17b).
+- EC-05-29: A member without a photo → not possible, because joining needs one and photos cannot be deleted. If support
+  deletes one, the yellow circle is shown.
 - EC-05-26: The person opens the start page `/<lang>` while signed in → it shows **Sign in**, which leads to `/home`.
 
 ## 11. States
@@ -208,7 +220,7 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
 |---|---|---|
 | none | Join card | disabled |
 | fewer than 3 members | joined card | "Looking for people" |
-| 3 to 5 members | joined card | "Your group is ready" |
+| 3 to 5 members | joined card | "Your group is coming together" |
 
 ## 12. Out of scope
 - Confirming and leaving, and their deadlines on the pages (F-06, RAZ-7). Until then nobody can leave in the app.
