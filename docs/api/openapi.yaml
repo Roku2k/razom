@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Razom User API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     REST API (JSON) used by the Razom mobile-first web app.
     MVP scope: user side only. The Admin API will be specified separately.
@@ -302,7 +302,7 @@ paths:
       operationId: getPhoto
       summary: Get a profile photo
       description: |
-        Only the owner can see it for now; members of the same breakfast are added with matching.
+        Only the owner and the members of the same breakfast can see it (not those who left or lost the spot).
         A new photo gets a new address.
       parameters:
       - name: photoId
@@ -358,12 +358,13 @@ paths:
       description: |
         Puts the user into the nearest breakfast that is still `forming` (more than 24 h before the start),
         has space (max 5) and fits the gender rules (max 3 women, max 3 men).
-        If none fits, a new breakfast is created with this user in it.
+        Nearest means the earliest start, then the fullest group.
+        If none fits, a new breakfast is created with this user in it, at the first slot that starts 48 h or more from now.
 
         Rules:
         - One upcoming breakfast per user at a time.
-        - One breakfast per week (the breakfast's Saturday/Sunday). Leaving does not free the week;
-          a cancelled breakfast does not count toward the limit.
+        - One breakfast per week (Monday to Sunday, by the breakfast's date). Leaving does not free the week;
+          a cancelled breakfast does not count toward the limit. The next join is possible from the Monday after.
         - Paused users cannot join.
       responses:
         '201':
@@ -393,7 +394,10 @@ paths:
       tags: [Breakfasts]
       operationId: listMyBreakfasts
       summary: My upcoming and past breakfasts
-      description: If `upcoming` is empty, the app disables the Group tab.
+      description: |
+        If `upcoming` is empty, the app disables the Group tab.
+        `upcoming`: breakfasts the user is in, until 30 min after the start; not the ones they left and not cancelled ones.
+        `past`: all breakfasts of the user from 30 min after the start on, newest first.
       responses:
         '200':
           description: My breakfasts
@@ -437,7 +441,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Error'
-          description: '`NOT_A_MEMBER`: the user is not in this breakfast.'
+          description: '`NOT_A_MEMBER`: the user is not in this breakfast, left it or lost the spot. `ACCOUNT_REMOVED`.'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -667,7 +671,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ReportRequest'
             example:
-              memberId: m_3
+              memberId: 5d0c7a52-3f1e-4b8e-9c64-2a7f0e1b6d38
               reason: INAPPROPRIATE_BEHAVIOUR
               comment: Was rude and aggressive to another member
       responses:
@@ -989,8 +993,9 @@ components:
       type: string
       description: |
         `joined` -> `confirmed` -> `arrived`.
-        `left`: left the breakfast. `lost_spot`: did not confirm in time (not a no-show).
-        `no_show`: did not check in, or left after confirming after the 24 h check.
+        `left`: left the breakfast, at any time. If that counts as a no-show, it is recorded separately.
+        `lost_spot`: did not confirm in time (not a no-show).
+        `no_show`: confirmed but did not check in; set when the check-in window closes.
       enum: [joined, confirmed, arrived, left, lost_spot, no_show]
 
     CancelReason:
@@ -1068,7 +1073,7 @@ components:
         memberId:
           type: string
           description: Valid only within this breakfast (used for reports). Not the user's ID.
-          examples: [m_3]
+          examples: [5d0c7a52-3f1e-4b8e-9c64-2a7f0e1b6d38]
         firstName:
           type: string
           examples: [Olena]
@@ -1158,7 +1163,7 @@ components:
       properties:
         memberId:
           type: string
-          examples: [m_3]
+          examples: [5d0c7a52-3f1e-4b8e-9c64-2a7f0e1b6d38]
         reason:
           type: string
           enum: [INAPPROPRIATE_BEHAVIOUR, HARASSMENT, FAKE_PROFILE, SAFETY_CONCERN, OTHER]
