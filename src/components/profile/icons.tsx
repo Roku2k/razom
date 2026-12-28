@@ -19,6 +19,41 @@ export function CameraIcon() {
   );
 }
 
+export function HomeIcon() {
+  return (
+    <svg width={22} height={22} {...common} strokeWidth={2}>
+      <path d="M3 11 12 4l9 7v9H3z" />
+    </svg>
+  );
+}
+
+export function GroupIcon() {
+  return (
+    <svg width={22} height={22} {...common} strokeWidth={2}>
+      <circle cx="9" cy="8" r="3" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1.5 6 4" />
+    </svg>
+  );
+}
+
+export function PersonIcon() {
+  return (
+    <svg width={22} height={22} {...common} strokeWidth={2}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+    </svg>
+  );
+}
+
+export function CheckIcon() {
+  return (
+    <svg width={18} height={18} {...common} strokeWidth={2.4}>
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
+
 export function SwapIcon() {
   return (
     <svg width={15} height={15} {...common} strokeWidth={2}>

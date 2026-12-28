@@ -49,7 +49,7 @@ const steps = [
     name: "step 3",
     show: (lang: Lang) => render(<IcebreakersStep lang={lang} jobLine="Teacher" icebreakers={[]} />),
     submit: (lang: Lang) => text(lang).profile.done,
-    next: "account",
+    next: "home",
     field: "jobLine",
     element: () => field(text("en").profile.jobLabel) as HTMLElement,
   },

@@ -1,45 +1,29 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, count, desc, eq, gt, inArray, sql } from "drizzle-orm";
-import { breakfasts, memberships, photos, users } from "@/db/schema";
+import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
+import { breakfasts, memberships, users } from "@/db/schema";
 import { now } from "@/lib/auth/clock";
 import type { AuthDeps, Db } from "@/lib/auth/deps";
 import { guarded } from "@/lib/auth/guarded";
 import { ApiError, jsonResponse } from "@/lib/auth/http";
-import type { SignedInUser } from "@/lib/auth/session";
-import { photoUrl, profileComplete } from "@/lib/profile/complete";
-import { ageOn, kyivDate, parseDate } from "@/lib/profile/fields";
+import { profileComplete } from "@/lib/profile/complete";
 import { chooseBreakfast, type OpenBreakfast } from "./choose";
-import { ACTIVE, isActive } from "./members";
-import { HOUR, isOver, JOIN_CLOSES, nextSaturday, saturdayOfWeek } from "./time";
+import { ACTIVE } from "./members";
+import { iso, isUpcoming, LOG_BREAKFAST_FAILED, readBreakfast, readMine, weeklyLimit } from "./read";
+import { isOver, JOIN_CLOSES } from "./time";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-type Reader = Pick<Db, "select">;
-
-export const LOG_BREAKFAST_FAILED = "Breakfast request failed";
 
 /** Any fixed number: every join takes this one lock, so joins run one after another. */
 const JOIN_LOCK = 505;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** ISO 8601 in UTC without milliseconds. */
-const iso = (at: Date) => at.toISOString().replace(".000Z", "Z");
-
-/** The user's own rows. Checks 3 and 4 of section 4.1. */
+/** Checks 3 and 4 of section 4.1. */
 async function checkMayJoin(tx: Tx, userId: string, at: Date): Promise<void> {
-  const mine = await tx
-    .select({ status: memberships.status, startsAt: breakfasts.startsAt, breakfast: breakfasts.status })
-    .from(memberships)
-    .innerJoin(breakfasts, eq(breakfasts.id, memberships.breakfastId))
-    .where(eq(memberships.userId, userId));
-  const counted = mine.filter((m) => m.breakfast !== "cancelled");
-
-  if (counted.some((m) => isActive(m.status) && !isOver(m.startsAt, at))) throw new ApiError("ALREADY_JOINED");
-
-  const latest = Math.max(...counted.map((m) => saturdayOfWeek(m.startsAt)));
-  if (latest >= saturdayOfWeek(at)) {
-    throw new ApiError("WEEKLY_LIMIT_REACHED", { nextAvailableWeek: nextSaturday(latest) });
-  }
+  const mine = await readMine(tx, userId);
+  if (mine.some((b) => isUpcoming(b, at))) throw new ApiError("ALREADY_JOINED");
+  const nextAvailableWeek = weeklyLimit(mine, at);
+  if (nextAvailableWeek) throw new ApiError("WEEKLY_LIMIT_REACHED", { nextAvailableWeek });
 }
 
 /** Every breakfast that can still be joined, with its active members. */
@@ -68,55 +52,6 @@ async function findOpen(tx: Tx, at: Date): Promise<OpenBreakfast[]> {
       ),
     );
   return open.map((b) => ({ ...b, members: members.filter((m) => m.breakfastId === b.id) }));
-}
-
-/** The `Breakfast` of the API, for one of its active members. Null if there is no such breakfast. */
-async function readBreakfast(db: Reader, id: string, user: SignedInUser) {
-  const [breakfast] = await db.select().from(breakfasts).where(eq(breakfasts.id, id));
-  if (!breakfast) return null;
-  const rows = await db
-    .select({
-      memberId: memberships.id,
-      status: memberships.status,
-      userId: users.id,
-      firstName: users.firstName,
-      birthDate: users.birthDate,
-      interests: users.interests,
-      jobLine: users.jobLine,
-      icebreakers: users.icebreakers,
-      photoId: photos.id,
-    })
-    .from(memberships)
-    .innerJoin(users, eq(users.id, memberships.userId))
-    .leftJoin(photos, eq(photos.userId, users.id))
-    .where(and(eq(memberships.breakfastId, id), inArray(memberships.status, ACTIVE)))
-    .orderBy(asc(memberships.joinedAt), asc(memberships.id));
-
-  const me = rows.find((r) => r.userId === user.id);
-  if (!me) throw new ApiError("NOT_A_MEMBER");
-
-  const today = kyivDate(now());
-  return {
-    id: breakfast.id,
-    startsAt: iso(breakfast.startsAt),
-    confirmDeadline: iso(new Date(breakfast.startsAt.getTime() - 12 * HOUR)),
-    status: breakfast.status,
-    // The specs of F-07 and F-08 replace these two.
-    cancelReason: null,
-    venue: null,
-    myStatus: me.status,
-    // Only these fields: never the phone, email, birth date, gender or user ID (FR-02.5).
-    members: rows.map((r) => ({
-      memberId: r.memberId,
-      firstName: r.firstName,
-      age: ageOn(parseDate(r.birthDate!)!, today),
-      photoUrl: photoUrl(r.photoId),
-      interests: r.interests,
-      jobLine: r.jobLine,
-      icebreakers: r.icebreakers,
-      isMe: r === me,
-    })),
-  };
 }
 
 /** POST /api/v1/breakfasts/join (spec 05, section 4). */
@@ -164,17 +99,7 @@ export function handleGetBreakfast(request: Request, id: string, rawDeps?: AuthD
 /** GET /api/v1/me/breakfasts (spec 05, section 5.2). */
 export function handleListMyBreakfasts(request: Request, rawDeps?: AuthDeps): Promise<Response> {
   return guarded(request, rawDeps, LOG_BREAKFAST_FAILED, async ({ user, db }) => {
-    const mine = await db
-      .select({
-        id: breakfasts.id,
-        startsAt: breakfasts.startsAt,
-        status: breakfasts.status,
-        myStatus: memberships.status,
-      })
-      .from(memberships)
-      .innerJoin(breakfasts, eq(breakfasts.id, memberships.breakfastId))
-      .where(eq(memberships.userId, user.id))
-      .orderBy(desc(breakfasts.startsAt));
+    const mine = await readMine(db, user.id);
     if (mine.length === 0) return jsonResponse({ upcoming: [], past: [] });
 
     const counts = await db
@@ -198,7 +123,7 @@ export function handleListMyBreakfasts(request: Request, rawDeps?: AuthDeps): Pr
       membersCount: counts.find((c) => c.breakfastId === b.id)?.members ?? 0,
     });
     const past = mine.filter((b) => isOver(b.startsAt, at));
-    const upcoming = mine.filter((b) => !past.includes(b) && isActive(b.myStatus) && b.status !== "cancelled");
+    const upcoming = mine.filter((b) => isUpcoming(b, at));
     return jsonResponse({ upcoming: upcoming.map(summary), past: past.map(summary) });
   });
 }

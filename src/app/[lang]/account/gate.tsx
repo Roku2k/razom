@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { redirect } from "next/navigation";
+import { Menu } from "@/components/breakfast/menu";
 import { PageShell } from "@/components/page-shell";
 import { LanguageSync } from "@/components/profile/language-sync";
 import { ServiceError } from "@/components/profile/service-error";
@@ -10,8 +10,7 @@ import type { Locale } from "@/i18n/config";
 import { getTranslator } from "@/i18n/messages";
 import type { SignedInUser } from "@/lib/auth/session";
 import { ageOf } from "@/lib/profile/birth-date";
-import { isProfileComplete } from "@/lib/profile/complete";
-import { currentProfile } from "@/lib/profile/page-profile";
+import { signedInPage } from "../signed-in-page";
 
 type Props = { lang: Locale; user: SignedInUser; photoUrl: string | null };
 
@@ -58,17 +57,10 @@ function FinishedProfile({ lang, user, photoUrl }: Props) {
   );
 }
 
-/** The first step where something is missing. */
-function missingStep({ firstName, birthDate, gender, email }: SignedInUser, photoUrl: string | null) {
-  return firstName && birthDate && gender && email && photoUrl ? "interests" : "about";
-}
-
 /** Decides on the server, for each request, what `/account` shows (spec 02-profile-screens, section 8). */
 export async function AccountGate({ lang }: { lang: Locale }) {
-  const profile = await currentProfile();
-  if (!profile.ok && profile.error !== "SERVICE_UNAVAILABLE") redirect(`/${lang}/sign-up`);
-
-  if (!profile.ok) {
+  const page = await signedInPage(lang);
+  if (!page) {
     return (
       <PageShell lang={lang} languageSwitch>
         <ReloadOnReturn />
@@ -77,11 +69,9 @@ export async function AccountGate({ lang }: { lang: Locale }) {
     );
   }
 
-  const { user, photoUrl } = profile;
-  if (!isProfileComplete(user, photoUrl !== null)) redirect(`/${lang}/profile/${missingStep(user, photoUrl)}`);
-
+  const { user, photoUrl, breakfast } = page;
   return (
-    <PageShell lang={lang} languageSwitch>
+    <PageShell lang={lang} languageSwitch menu={<Menu lang={lang} current="profile" hasGroup={breakfast !== null} />}>
       <ReloadOnReturn />
       <LanguageSync lang={lang} saved={user.language} />
       <FinishedProfile lang={lang} user={user} photoUrl={photoUrl} />

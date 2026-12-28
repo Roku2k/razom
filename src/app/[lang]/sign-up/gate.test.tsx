@@ -20,6 +20,9 @@ vi.mock("@/lib/profile/complete", async (original) => ({
   ...(await original<typeof import("@/lib/profile/complete")>()),
   findPhotoId: async () => "p1",
 }));
+vi.mock("@/lib/breakfast/page-breakfast", () => ({
+  currentBreakfast: async () => ({ breakfast: null, nextAvailableWeek: null }),
+}));
 vi.mock("../../globals.css", () => ({}));
 
 import { currentSession } from "@/lib/auth/page-session";
@@ -45,9 +48,9 @@ describe("AC-01-32: who sees what", () => {
   for (const lang of langs) {
     const m = messages[lang];
 
-    it(`AC-01-32: /sign-up with the account sends to /${lang}/account (${lang})`, async () => {
+    it(`AC-01-32, AC-05-31: /sign-up with the account sends to /${lang}/home (${lang})`, async () => {
       givenSession(signedIn);
-      await expect(SignUpGate({ lang })).rejects.toThrow(`REDIRECT /${lang}/account`);
+      await expect(SignUpGate({ lang })).rejects.toThrow(`REDIRECT /${lang}/home`);
     });
 
     for (const error of ["UNAUTHORIZED", "ACCOUNT_REMOVED", "SERVICE_UNAVAILABLE"] as const) {

@@ -5,10 +5,10 @@ import { currentSession } from "@/lib/auth/page-session";
 
 /**
  * Decides on the server, for each request, what `/sign-up` shows (spec 01-sign-in-screens,
- * section 4): a signed-in person goes to the account page, everyone else sees the steps.
+ * section 4): a signed-in person goes to `/home`, everyone else sees the steps.
  */
 export async function SignUpGate({ lang }: { lang: Locale }) {
   const session = await currentSession();
-  if (session.ok) redirect(`/${lang}/account`);
+  if (session.ok) redirect(`/${lang}/home`);
   return <SignInFlow lang={lang} />;
 }
