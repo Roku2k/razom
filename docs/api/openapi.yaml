@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Razom User API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     REST API (JSON) used by the Razom mobile-first web app.
     MVP scope: user side only. The Admin API will be specified separately.
@@ -464,14 +464,15 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Error'
-          description: '`NOT_A_MEMBER`'
+          description: '`NOT_A_MEMBER`, `ACCOUNT_REMOVED`'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Error'
           description: |
-            `CONFIRM_CLOSED`: less than 12 h left; the spot is lost.
-            `ALREADY_CONFIRMED`.
+            `CONFIRM_CLOSED`: 12 h or less left; the 12 h check releases the spot.
+            `ALREADY_CONFIRMED`: also after the deadline.
+            `BREAKFAST_CANCELLED`.
 
   /breakfasts/{id}/leave:
     parameters:
@@ -486,6 +487,19 @@ paths:
         - Leaving does not free the week (one breakfast per week).
         - The app warns the user before leaving when a no-show would be recorded.
         - The leave screen must not show any member names.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                acceptNoShow:
+                  type: boolean
+                  description: |
+                    `true` if the user has seen the warning that this leave counts as a no-show.
+                    Without it such a leave gets `NO_SHOW_WARNING`. Has no effect on a free leave.
+                  examples: [true]
       responses:
         '200':
           description: Left; tells the app whether a no-show was recorded
@@ -497,12 +511,16 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Error'
-          description: '`NOT_A_MEMBER`'
+          description: '`NOT_A_MEMBER`, `ACCOUNT_REMOVED`'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Error'
-          description: '`ALREADY_STARTED`: the breakfast has started; leaving is no longer possible.'
+          description: |
+            `ALREADY_STARTED`: the breakfast has started; leaving is no longer possible.
+            `CANNOT_LEAVE_AFTER_ARRIVAL`.
+            `NO_SHOW_WARNING`: this leave would count as a no-show; send `acceptNoShow` to leave anyway. Nothing was saved.
+            `BREAKFAST_CANCELLED`.
 
   /breakfasts/{id}/check-in:
     parameters:

@@ -79,7 +79,7 @@ so they can meet new people offline.
 | Session | tokenHash, userId, createdAt, expiresAt |
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
 | Breakfast | id, venueId, startsAt (Europe/Kyiv), status (forming / scheduled / confirmed / in_progress / held / not_held / cancelled), createdAt |
-| Membership | id, breakfastId, userId, status (joined / confirmed / left / lost_spot / arrived / no_show), joinedAt, confirmedAt, hereAt, arrivedAt, failedAttempts, lockedUntil |
+| Membership | id, breakfastId, userId, status (joined / confirmed / left / lost_spot / arrived / no_show), joinedAt, confirmedAt, leftAt, hereAt, arrivedAt, failedAttempts, lockedUntil |
 | CheckInCode | breakfastId, code, holderUserId (null if every member left), createdAt, revokedAt (set when a handover replaces it) |
 | Venue | id, name, address |
 | Report | id, breakfastId, reporterId, reportedId, reason, createdAt |
