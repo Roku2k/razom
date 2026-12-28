@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && tsx src/db/migrate.ts",
+    "build": "next build && tsx src/db/migrate.ts && tsx src/db/create-test-users.ts",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
