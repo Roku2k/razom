@@ -1,6 +1,6 @@
 # 06 — Confirming and leaving
 
-**Status:** draft
+**Status:** ready (v1)
 **Depends on:** _core.md, 03-check-in-code.md, 05-join.md, 05-join-screens.md, 13-event-log.md, 14-languages.md
 **API:** docs/api/openapi.yaml 0.7.0 (`confirmBreakfast`, `leaveBreakfast`)
 **FRS item:** F-06 (FR-06.1, FR-06.3, FR-06.4, FR-06.5)
@@ -38,7 +38,7 @@ No body; anything sent is ignored. Checks, in this order:
 | 2 | Unknown ID, or a text that is not an ID | 404 `NOT_FOUND` |
 | 3 | The user is not an active member | 403 `NOT_A_MEMBER` |
 | 4 | The breakfast is cancelled | 409 `BREAKFAST_CANCELLED` |
-| 5 | The user's status is not `joined` | 409 `ALREADY_CONFIRMED`, also after the deadline |
+| 5 | The user's status is not `joined` | 409 `ALREADY_CONFIRMED`, also after the deadline, and also for `arrived` and `no_show` |
 | 6 | `confirmDeadline` has come | 409 `CONFIRM_CLOSED` |
 | 7 | All good | 200 with the `Breakfast`, now with `myStatus` `confirmed` |
 
@@ -46,7 +46,8 @@ The user becomes `confirmed`, and `confirmed_at` is saved. A user can confirm in
 
 ### 4.2 `POST /breakfasts/{id}/leave`
 The body is optional: `{ "acceptNoShow": true }` says that the person has seen the warning. Anything other than exactly
-`true`, also no body or a broken one, counts as "not seen". Checks, in this order:
+`true`, also no body or a broken one, counts as "not seen"; other
+fields are ignored. Checks, in this order:
 
 | # | Situation | Answer |
 |---|---|---|
@@ -65,6 +66,7 @@ The body is optional: `{ "acceptNoShow": true }` says that the person has seen t
 - The spot is free at once. Whether somebody new can take it is decided by 05-join.md, section 4.3. The week stays used
   (05-join.md, section 4.2).
 - A second leave gets 403 `NOT_A_MEMBER`, because the user is no longer an active member.
+- Neither endpoint checks whether the profile is complete: a member could join only with a complete one.
 
 ### 4.3 Saving
 - Checks 2 to 7 and the saving are one transaction that first takes the same lock as joining (05-join.md, section 4.4). So
@@ -106,7 +108,8 @@ The button sends `POST /breakfasts/{id}/confirm` with `Accept-Language` equal to
 | 401, 403 `ACCOUNT_REMOVED` | `/<lang>/sign-up` opens |
 | anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` above the button; the button works again |
 
-Everything the box needs for the state after the tap comes with the page, decided at the time the page was made. The new title has
+Everything the box needs for the state after the tap comes with the page, decided at the time the page was made. The box does not
+change by itself when a deadline passes while the page is open. The new title has
 `role="status"` when it appears after a tap.
 
 ## 6. `/<lang>/home`
@@ -146,7 +149,7 @@ was on the page when the button was tapped, otherwise with `{}`. While it runs, 
 | 401, 403 `ACCOUNT_REMOVED` | `/<lang>/sign-up` opens |
 | anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` above the button; the button works again |
 
-After 200 the title gets the focus, and the item **Group** in the menu becomes the grey one of 05-join-screens.md, section 4.
+The date in `leave.week` after 200 is the one the page already had. After 200 the title gets the focus, and the item **Group** in the menu becomes the grey one of 05-join-screens.md, section 4.
 
 ## 8. Rules for the pages
 - The rules of 05-join-screens.md, section 7, apply. All pages open with a full page load, are `no-store` and are loaded again when the browser
@@ -155,6 +158,8 @@ After 200 the title gets the focus, and the item **Group** in the menu becomes t
   on Friday or Saturday at 23:00. On the two Sundays when the clocks change it is Saturday 22:00 (March) and
   Sunday 00:00 (October), and "free until" is Saturday 10:00 and Saturday 12:00.
 - No new colors.
+- `leave.noShow` says "less than 24 hours", also in the one second when it is exactly 24. Accepted.
+- `group.confirmWhy` and `group.confirmClosedText` promise what F-07 will do. Accepted, because the app is not open to the public before that.
 
 ## 9. Texts
 | Key | Ukrainian | English |
@@ -199,7 +204,7 @@ Server:
   `BREAKFAST_CANCELLED` for a cancelled breakfast. Nothing is saved.
 - AC-06-2 (test): A `joined` user who confirms gets 200 with `myStatus` `confirmed`; `confirmed_at` is the time of the clock.
 - AC-06-3 (test): Confirming on Friday 22:59:59 gives 200, at 23:00:00 `CONFIRM_CLOSED`. A `confirmed` user gets `ALREADY_CONFIRMED` before and
-  after the deadline.
+  after the deadline. The same user confirming twice with `Promise.all` gets one 200 and one 409.
 - AC-06-4 (test): For Sunday 28 March 2027 the last second to confirm is Saturday 21:59:59, and for Sunday 31 October 2027 it is
   Saturday 23:59:59.
 - AC-06-5 (test): Leaving gives 200 with `noShowRecorded`, `status` `active` and `pausedUntil` `null`, and saves `left` and
@@ -214,6 +219,8 @@ Server:
   | `confirmed` or `joined` | Saturday 11:00:00 | `true` | 409 `ALREADY_STARTED` |
   | `arrived` | Saturday 10:55 | `true` | 409 `CANNOT_LEAVE_AFTER_ARRIVAL` |
 
+  For a breakfast on Sunday 10 January, leaving as `confirmed` is free on Saturday at 10:59:59 and gets the warning at 11:00:00.
+
 - AC-06-6 (test): No body, a broken body, `{"acceptNoShow": "true"}` and `{"acceptNoShow": 1}` count as "not seen". `acceptNoShow` `true` on a free leave
   records no no-show.
 - AC-06-7 (test): After a leave the user is not in `members` any more, the user gets 403 for the breakfast and 404 for the photos of the others, and
@@ -227,12 +234,12 @@ Server:
 
 Pages (each in `uk` and `en`):
 - AC-06-12 (test): `/group` shows each row of the first table in section 5, with the right title, text and button, and the leave link only where
-  section 5 says so. The titles for Saturday 9 January are "Підтвердіть до пʼятниці, 23:00" and "Confirm by Friday, 23:00"; for 28 March `суботи, 22:00` and
+  section 5 says so. The titles for Saturday 9 January are "Підтвердіть до пʼятниці, 23:00" and "Confirm by Friday, 23:00"; for Sunday 10 January `суботи, 23:00`, for 28 March `суботи, 22:00` and
   for 31 October `неділі, 00:00`, also with the time zone `America/New_York`.
 - AC-06-13 (test): The confirm button, tapped twice, sends one `POST` with the language of the page and shows
   `group.confirming`.
-- AC-06-14 (test, one case per row): The answers of the second table in section 5 show what it says; with no answer the error comes after 20 seconds, not
-  before.
+- AC-06-14 (test, one case per row): The answers of the second table in section 5 show what it says; with no answer there is no error after 19.999 seconds
+  and there is one after 20.
 - AC-06-15 (test): `/home` shows the line of section 6 for each row of the first table in section 5.
 - AC-06-16 (test): `/group/leave`: signed out, unfinished profile, no database, no upcoming breakfast, started and `arrived` go where section 7
   says. The tab title is right in each case that shows a page.
@@ -242,13 +249,14 @@ Pages (each in `uk` and `en`):
 - AC-06-19 (test): The leave button, tapped twice, sends one `POST`, with `{}` while `leave.free` is shown and with `{"acceptNoShow":true}` while the
   warning is shown.
 - AC-06-20 (test, one case per row): The answers of the table in section 7 show what it says. After `NO_SHOW_WARNING` the next tap sends
-  `{"acceptNoShow":true}`. With no answer the error comes after 20 seconds, not before.
+  `{"acceptNoShow":true}`. With no answer there is no error after 19.999 seconds and there is one after 20.
 - AC-06-21 (test): `/group/leave` is loaded again when the browser brings it back from its memory, and **Group** is marked in the menu.
 - AC-06-22 (manual, by the developer): With `next build` and `next start`, the answers for `/group/leave` are `no-store`.
-- AC-06-23 (manual, by the developer): At 360 and 390 px, in both languages: the elements and colors are as in this spec, nothing is wider than the
+- AC-06-23 (manual, by the developer): At 360 and 390 px, in both languages, on `/home`, `/group` and `/group/leave`: the elements are in the order of
+  this spec, `group.confirmed` is `--success`, `leave.noShow` is `--danger`, nothing is wider than the
   screen, the menu covers nothing at the end, and everything to tap is at least 44 px high.
-- AC-06-24 (manual): On dev, Valerii confirms as one test user and sees it on Home and Group. Then he leaves as another one, sees the date
-  from which he can join again, and the first user no longer sees the other.
+- AC-06-24 (manual): On dev, Valerii confirms as one test user and sees it on Home and Group. As another one he leaves, sees the date
+  from which that user can join again, and the first user no longer sees the other.
 
 ## 11. Edge cases
 - EC-06-1: The leave page is opened on Friday 10:59 and the button tapped at 11:01 → `NO_SHOW_WARNING`: the warning appears, and only a second tap
@@ -276,6 +284,7 @@ Pages (each in `uk` and `en`):
 - The 24 h and 12 h checks, taking away unconfirmed spots (FR-06.2) and what people see after a cancellation: F-07, the next spec.
 - Pauses and warnings after a no-show, and counting them (F-04). Until then the pages say "no-show" without a consequence.
 - The safety button, reports and the question why somebody leaves (F-11). The prototype has them in one panel with leaving.
+  Valerii decided on 28 December 2026 to leave the question out for now.
 - A reminder to confirm (F-09), showing who has confirmed, and the café (F-08).
 
 ## 14. Success metrics
