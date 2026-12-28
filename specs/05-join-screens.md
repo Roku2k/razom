@@ -250,7 +250,7 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
 | 3 to 5 members | joined card | label `group.forming` | link |
 
 ## 12. Out of scope
-- Confirming and leaving, and their deadlines on the pages (F-06, RAZ-7). Until then nobody can leave in the app.
+- Confirming and leaving, and their deadlines on the pages: 06-confirm-leave.md.
 - The 24 h and 12 h checks and what a person sees after a cancellation (F-07), the café (F-08), emails (F-09),
   check-in (F-03), reporting and the safety button (F-11).
 - Past breakfasts. How long members may read each other's profiles through the API after a breakfast is decided in a later spec.
