@@ -1,6 +1,6 @@
 # 05 — Joining and matching
 
-**Status:** draft (v1)
+**Status:** ready (v1)
 **Depends on:** _core.md, 01-sign-in.md, 02-profile.md, 13-event-log.md, 14-languages.md
 **API:** docs/api/openapi.yaml 0.6.0 (`joinBreakfast`, `listMyBreakfasts`, `getBreakfast`, `getPhoto`)
 **FRS item:** F-05 (FR-05.1 to FR-05.7), FR-02.5

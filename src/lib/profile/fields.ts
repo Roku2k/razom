@@ -39,17 +39,20 @@ const length = (text: string) => [...text].length;
 const NAME = /^\p{L}[\p{L}\p{M} '’ʼ.-]*$/u;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Today in Europe/Kyiv as [year, month, day], from the clock that tests can set. */
-export function kyivToday(): [number, number, number] {
+/** The date in Europe/Kyiv as [year, month, day]. */
+export function kyivDate(at: Date): [number, number, number] {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Kyiv",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(now());
+  }).formatToParts(at);
   const get = (type: string) => Number(parts.find((p) => p.type === type)!.value);
   return [get("year"), get("month"), get("day")];
 }
+
+/** Today in Europe/Kyiv, from the clock that tests can set. */
+export const kyivToday = () => kyivDate(now());
 
 const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 

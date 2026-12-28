@@ -27,7 +27,7 @@ export async function createTestDb() {
 export type TestDb = Awaited<ReturnType<typeof createTestDb>>;
 
 export async function resetTables({ client }: TestDb) {
-  await client.exec("truncate table sessions, sign_in_codes, users, events restart identity cascade");
+  await client.exec("truncate table sessions, sign_in_codes, users, breakfasts, events restart identity cascade");
 }
 
 /** A fake clock, in seconds from a fixed start. */
