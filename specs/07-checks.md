@@ -1,6 +1,6 @@
 # 07 — The 24-hour and 12-hour checks
 
-**Status:** draft
+**Status:** ready (v1)
 **Depends on:** _core.md, 03-check-in-code.md, 05-join.md, 05-join-screens.md, 06-confirm-leave.md, 13-event-log.md, 14-languages.md
 **API:** docs/api/openapi.yaml 0.8.0
 **FRS item:** F-07 (FR-07.1 to FR-07.5), FR-06.2
@@ -173,7 +173,7 @@ Times are in Kyiv; the breakfast is on Saturday 9 January 2027, 11:00, unless so
   | 3 women `confirmed` | `confirmed` |
   | 2 men and 1 woman `confirmed`, 2 `joined` | `confirmed`, the 2 become `lost_spot` |
 
-- AC-07-4 (test): After the 12 h check, 2 of 3 confirmed members leave: the breakfast stays `confirmed`.
+- AC-07-4 (test): After the 12 h check, 2 of 3 confirmed members leave with `acceptNoShow`: the breakfast stays `confirmed`.
 - AC-07-5 (test): For Sunday 28 March 2027 the checks are due on Saturday 10:00 and 22:00; for Sunday 31 October on Saturday 12:00 and Sunday 00:00. Each is
   tested one second before and at the time.
 - AC-07-6 (test): No request between Friday 10:59 and Saturday 00:00:00, then one `GET /me/breakfasts` runs both checks: with 3 confirmed, one of them a woman, the breakfast is `confirmed`, with 3 joined and none confirmed
@@ -202,7 +202,7 @@ Times are in Kyiv; the breakfast is on Saturday 9 January 2027, 11:00, unless so
   none after leaving B, and one about B when B is cancelled too.
 - AC-07-18 (test): After a cancellation with a suitable breakfast on Sunday, the card shows the offer with its day, time and number of members, and the button joins it.
   Without a suitable one (none, full, or no room for the user's gender) the usual card is shown. After `lost_spot` the button is grey with the date and there is no offer.
-- AC-07-19 (test): The offered breakfast has two members with known names. The HTML and the data that the server sends to the browser for `/home` contain neither their names, user IDs, membership IDs and photo IDs, nor the ID of the breakfast.
+- AC-07-19 (test): The offered breakfast has two members with known names. The HTML and the RSC payload of `/home` contain neither their names, user IDs, membership IDs and photo IDs, nor the ID of the breakfast.
 - AC-07-20 (test): `/group` shows badge, line and circles of section 8 for each status, also for a `scheduled` and a `confirmed` breakfast with 2 members left, and `group.alone` only while
   `forming`. The joined card on `/home` has dashed circles only while `forming`.
 - AC-07-21 (test): Both languages have the texts of section 10, and `group.confirmClosed` and `group.confirmClosedText` are gone.
