@@ -34,14 +34,14 @@ Hours are real hours, also when the clocks change (05-join.md, section 3). **Act
 | # | Situation | Result |
 |---|---|---|
 | 1 | fewer than 3 `confirmed` members | `cancelled`, `NOT_ENOUGH_CONFIRMED` |
-| 2 | no `confirmed` member has the gender `female` | `cancelled`, `NO_WOMEN` |
+| 2 | no `confirmed` member has the gender `female` (every member has a gender, because joining needs a finished profile) | `cancelled`, `NO_WOMEN` |
 | 3 | otherwise | status `confirmed`; every member who is still `joined` becomes `lost_spot` |
 
 - When a breakfast is cancelled, the statuses of its members stay as they are. Nobody loses a spot, and nothing counts as a no-show or
   against the weekly limit (05-join.md, section 4.2).
 - `lost_spot` is not a no-show. The week stays used, as after leaving.
-- If confirmed members leave after the 12 h check, the breakfast stays `confirmed`, also with fewer than 3 (FR-07.5). Its badge stays too: check-in decides
-  whether it was held.
+- If confirmed members leave after the 12 h check, the breakfast stays `confirmed`, also with fewer than 3 (FR-07.5). `/group` still shows `group.on`, and `group.count` with the members who are left:
+  check-in decides whether the breakfast was held.
 - **The check-in code:** this spec does not make one, because check-in has no tables, API or screens yet. The server spec of F-03 adds that step to
   row 3 of the 12 h check, in the same transaction, by calling `createCheckIn` (03-check-in-code.md, section 3.2). Until then no breakfast has a code.
 - Removed accounts (`removedAt`) are counted like all others. Nothing removes a member's account before a breakfast yet; F-12 decides what happens then.
@@ -53,6 +53,7 @@ There is no timer. The checks that are due run **before anything reads or change
 
 The result is the same as with a timer that rings on the second. Between the time a check is due and the time it runs nobody can join, confirm or
 leave, because each of these runs the check first. So the check always sees the members of the moment when it was due.
+A `confirmed` member who leaves at exactly 24 hours before the start therefore leaves after the check: that is a late leave with its warning (06-confirm-leave.md, section 4.2).
 
 1. Without the lock: is any check due? If not, nothing else happens. This is one query.
 2. If one is due: a transaction takes the lock of joining as its first statement (06-confirm-leave.md, section 4.3), reads the time after that, and
@@ -73,7 +74,7 @@ F-09 will send emails at these moments and therefore needs a timer. It then call
 ## 5. The database
 Table `breakfasts` gets `cancel_reason`: text, null allowed, one of `NOT_ENOUGH_JOINED`, `NOT_ENOUGH_CONFIRMED`, `NO_WOMEN`. One migration made by
 `npx drizzle-kit generate`. Old rows keep null. Breakfasts from before this spec go through the checks in the
-first run like all others, also those that are over. They get their status and their events late; the app has only test data then.
+first run like all others, also those that are over. They get their status and their events late, with the time of the run; the app has only test data then.
 
 ## 6. The API
 - `Breakfast.cancelReason` is `cancel_reason` instead of always null.
@@ -88,9 +89,9 @@ A cancelled breakfast is not upcoming, and neither is one where the user is `los
 
 Without an upcoming breakfast, a **notice** can stand between the greeting and the Join card.
 
-**Which breakfast it is about:** a breakfast of the user that is not over, and where either the breakfast is `cancelled` and the user is an active
-member, or the user is `lost_spot`. If there are several, the one with the latest start. With an upcoming breakfast there is no notice. It needs no
-button to close: it disappears when the user joins another breakfast, and at the latest 30 minutes after the time at which the breakfast would have started.
+**Which breakfast it is about:** only the one that the user joined last (`joined_at`). The notice is shown if that breakfast is not over, and either
+it is `cancelled` and the user is an active member of it, or the user is `lost_spot` in it. It needs no
+button to close: it disappears for good when the user joins another breakfast, also if they leave that one again, and at the latest 30 minutes after the time at which the breakfast would have started.
 
 | Situation | Title (`h2`) | Text |
 |---|---|---|
@@ -175,19 +176,20 @@ Times are in Kyiv; the breakfast is on Saturday 9 January 2027, 11:00, unless so
 - AC-07-4 (test): After the 12 h check, 2 of 3 confirmed members leave: the breakfast stays `confirmed`.
 - AC-07-5 (test): For Sunday 28 March 2027 the checks are due on Saturday 10:00 and 22:00; for Sunday 31 October on Saturday 12:00 and Sunday 00:00. Each is
   tested one second before and at the time.
-- AC-07-6 (test): No request between Friday 10:59 and Saturday 00:00:00, then one `GET /me/breakfasts` runs both checks: with 3 confirmed the breakfast is `confirmed`, with 3 joined and none confirmed
+- AC-07-6 (test): No request between Friday 10:59 and Saturday 00:00:00, then one `GET /me/breakfasts` runs both checks: with 3 confirmed, one of them a woman, the breakfast is `confirmed`, with 3 joined and none confirmed
   `cancelled` with `NOT_ENOUGH_CONFIRMED`, with 2 joined `cancelled` with `NOT_ENOUGH_JOINED`.
 - AC-07-7 (test): One request runs the due checks of all breakfasts, also of those where the user is not a member.
 
 **When they run**
-- AC-07-8 (test, one case for each of the five endpoints and for the page code of section 4): called at 11:00:00 with a breakfast of 2, it is cancelled afterwards.
-- AC-07-9 (test): With 3 members, one leaves at 11:00:00: the check counts 3 first, so the breakfast is `scheduled` and the leave succeeds. With 2 members the same leave
+- AC-07-8 (test, one case for each of the five endpoints and one for the code that all four pages of section 4 use): called at 11:00:00 with a breakfast of 2, it is cancelled afterwards.
+- AC-07-9 (test): With 3 members, one who is `joined` leaves at 11:00:00: the check counts 3 first, so the breakfast is `scheduled` and the leave succeeds without a no-show. A `confirmed` one
+  gets `NO_SHOW_WARNING`, and with `acceptNoShow` leaves with a no-show. With 2 members the same leave
   answers `BREAKFAST_CANCELLED`, nobody becomes `left`, and the cancellation is saved.
 - AC-07-10 (test): With a log of all queries: with nothing due, a `GET` opens no transaction and has one query for the checks. With something due, the first query in the transaction
   is the one that takes the lock.
 - AC-07-11 (test): Two requests at the same time (`Promise.all`) save each event once: `cancelled` once per breakfast with the breakfast ID and no user ID,
   `removed_unconfirmed` once per member who lost the spot. A cancelled breakfast gives no `removed_unconfirmed`. A failing event does not change the answer.
-- AC-07-12 (test): If the 12 h check cannot be saved, the request answers 503 with one log line, nothing of the run is saved, and the next request after the repair succeeds.
+- AC-07-12 (test): If the 12 h check cannot be saved (a trigger in the test database makes the update of `breakfasts` fail), the request answers 503 with one log line, nothing of the run is saved, and the next request after the repair succeeds.
 
 **The API**
 - AC-07-13 (test): `GET /breakfasts/{id}` gives an active member of a cancelled breakfast the `cancelReason`; `GET /me/breakfasts` does not have it in `upcoming`.
@@ -196,11 +198,12 @@ Times are in Kyiv; the breakfast is on Saturday 9 January 2027, 11:00, unless so
 
 **The pages**, in both languages
 - AC-07-16 (test): `/home` shows the notice of section 7 for each row of its table, with the right day, time and text, and `home.cancelledFree` only for a cancellation.
-- AC-07-17 (test): `/group` and `/group/leave` send a member of a cancelled breakfast and a `lost_spot` member to `/home`. No notice: with an upcoming breakfast, for a user who left, and from Saturday 11:30:00 on (it is there at 11:29:59). With two, the one with the later start.
+- AC-07-17 (test): `/group` and `/group/leave` send a member of a cancelled breakfast and a `lost_spot` member to `/home`. No notice: with an upcoming breakfast, for a user who left, and from Saturday 11:30:00 on (it is there at 11:29:59). Somebody who joined breakfast B after breakfast A was cancelled sees a notice only about B: none while B is upcoming,
+  none after leaving B, and one about B when B is cancelled too.
 - AC-07-18 (test): After a cancellation with a suitable breakfast on Sunday, the card shows the offer with its day, time and number of members, and the button joins it.
   Without a suitable one (none, full, or no room for the user's gender) the usual card is shown. After `lost_spot` the button is grey with the date and there is no offer.
-- AC-07-19 (test): The offered breakfast has two members with known names. What the server sends for `/home` contains neither their names, user IDs, membership IDs and photo IDs, nor the ID of the breakfast.
-- AC-07-20 (test): `/group` shows badge, line and circles of section 8 for each status, also for a `scheduled` breakfast with 2 members left, and `group.alone` only while
+- AC-07-19 (test): The offered breakfast has two members with known names. The HTML and the data that the server sends to the browser for `/home` contain neither their names, user IDs, membership IDs and photo IDs, nor the ID of the breakfast.
+- AC-07-20 (test): `/group` shows badge, line and circles of section 8 for each status, also for a `scheduled` and a `confirmed` breakfast with 2 members left, and `group.alone` only while
   `forming`. The joined card on `/home` has dashed circles only while `forming`.
 - AC-07-21 (test): Both languages have the texts of section 10, and `group.confirmClosed` and `group.confirmClosedText` are gone.
 - AC-07-22 (manual, by the developer, measured in a browser): At 360 and 390 px, in both languages, on `/home` with each notice and on `/group` with each badge: `/home` has the order greeting, title, day and
@@ -217,7 +220,7 @@ Times are in Kyiv; the breakfast is on Saturday 9 January 2027, 11:00, unless so
 - EC-07-5: Everybody left before the 24 h check → cancelled with `NOT_ENOUGH_JOINED` and one event (AC-07-1 with 0 members).
 - EC-07-6: The offered breakfast fills up before the tap → joining finds another breakfast, perhaps on another day, or starts a new one. `/group` shows its day, and leaving is free. No test: this is
   how joining always works.
-- EC-07-7: The Sunday breakfast that somebody joined after a cancellation is cancelled too → the notice is about Sunday (AC-07-17).
+- EC-07-7: The Sunday breakfast that somebody joined after a cancellation is cancelled too → the notice is about Sunday, the one joined last (AC-07-17).
 - EC-07-8: A cancellation on Friday 23:00 for Saturday → Sunday can still be offered, because joining Sunday closes on Saturday 11:00 (AC-07-15).
 - EC-07-9: No café is chosen → until F-08 the pages say `home.place`, also when the breakfast is on. The app is not open to the public before F-08. No test.
 
