@@ -13,8 +13,11 @@ function flatten(obj: Record<string, unknown>, prefix = ""): Record<string, stri
   }, {});
 }
 
+/** The translated words inside `{day, select, fri {Friday} ...}` are not placeholders. */
+const withoutSelect = (text: string) => text.replace(/(select,)(?:\s*\w+\s*\{[^{}]*\})+/g, "$1");
+
 const placeholders = (text: string) =>
-  [...text.matchAll(/\{\s*(\w+)/g)].map((m) => m[1]).sort().join(",");
+  [...withoutSelect(text).matchAll(/\{\s*(\w+)/g)].map((m) => m[1]).sort().join(",");
 
 describe("switch link and cookie", () => {
   it("AC-14-11: switch link keeps the path and query", () => {

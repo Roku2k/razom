@@ -1,3 +1,4 @@
+import { phaseTitle } from "@/components/breakfast/confirm-box";
 import { JoinButton } from "@/components/breakfast/join-button";
 import { MemberPhotos } from "@/components/breakfast/member-photos";
 import { Menu } from "@/components/breakfast/menu";
@@ -9,7 +10,9 @@ import { primaryClass, titleClass } from "@/components/profile/styles";
 import { ReloadOnReturn } from "@/components/reload-on-return";
 import type { Locale } from "@/i18n/config";
 import { getTranslator } from "@/i18n/messages";
+import { now } from "@/lib/auth/clock";
 import { startInWords } from "@/lib/breakfast/dates";
+import { isConfirmed, phaseOf } from "@/lib/breakfast/phase";
 import type { Breakfast } from "@/lib/breakfast/read";
 import { signedInPage } from "../signed-in-page";
 
@@ -26,6 +29,7 @@ function JoinCard({ lang, nextAvailableWeek }: { lang: Locale; nextAvailableWeek
 
 function JoinedCard({ lang, breakfast }: { lang: Locale; breakfast: Breakfast }) {
   const t = getTranslator(lang);
+  const phase = phaseOf(breakfast.myStatus, new Date(breakfast.startsAt), now());
   return (
     <section className="mt-5 flex flex-col gap-4 rounded-3xl bg-surface-sunken p-5">
       <p className="flex items-center gap-2 text-sm font-bold text-success">
@@ -36,6 +40,9 @@ function JoinedCard({ lang, breakfast }: { lang: Locale; breakfast: Breakfast })
         <h2 className="text-[22px] leading-tight font-extrabold tracking-[-0.02em]">{startInWords(breakfast.startsAt, lang)}</h2>
         <p className="mt-1 text-sm text-ink-muted">{t("home.place")}</p>
       </div>
+      <p className={`text-[15px] font-extrabold ${isConfirmed(phase) ? "text-success" : ""}`}>
+        {phaseTitle(lang, phase, breakfast)}
+      </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <MemberPhotos members={breakfast.members} size="small" />
         <p className="text-sm font-bold">{t("group.count", { count: breakfast.members.length })}</p>

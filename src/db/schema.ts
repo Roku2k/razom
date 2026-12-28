@@ -140,6 +140,9 @@ export const memberships = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     status: text("status").notNull().default("joined"),
     joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+    // Both stay after leaving: together they show a late leave (spec 06, section 4.2).
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    leftAt: timestamp("left_at", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("memberships_breakfast_user_unique").on(t.breakfastId, t.userId),

@@ -5,7 +5,7 @@ import { setClock } from "@/lib/auth/clock";
 import type { AuthDeps } from "@/lib/auth/deps";
 import type { TestDb } from "@/lib/auth/test-helpers";
 import { createUser, headers } from "@/lib/profile/test-helpers";
-import { handleGetBreakfast, handleJoin, handleListMyBreakfasts } from "./index";
+import { handleConfirm, handleGetBreakfast, handleJoin, handleLeave, handleListMyBreakfasts } from "./index";
 
 const URL = "http://localhost/api/v1";
 
@@ -78,3 +78,10 @@ export const getBreakfast = (deps: AuthDeps, token: string | undefined, id: stri
 
 export const listMine = (deps: AuthDeps, token?: string, extra?: Extra) =>
   handleListMyBreakfasts(new Request(`${URL}/me/breakfasts`, { headers: headers(token, extra) }), deps);
+
+export const confirm = (deps: AuthDeps, token: string | undefined, id: string, extra?: Extra) =>
+  handleConfirm(new Request(`${URL}/breakfasts/${id}/confirm`, { method: "POST", headers: headers(token, extra) }), id, deps);
+
+/** `body` is sent as it is; undefined sends none. */
+export const leave = (deps: AuthDeps, token: string | undefined, id: string, body?: string, extra?: Extra) =>
+  handleLeave(new Request(`${URL}/breakfasts/${id}/leave`, { method: "POST", headers: headers(token, extra), body }), id, deps);

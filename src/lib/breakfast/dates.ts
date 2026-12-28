@@ -20,6 +20,14 @@ export function startInWords(startsAt: string, lang: Locale): string {
   return `${start} ${dayAndMonth(at, lang)}, ${time}`;
 }
 
+/** For the texts with `{day}` and `{time}` (spec 06-confirm-leave, section 8): `fri`, `23:00`. */
+export function dayAndTime(at: Date): { day: string; time: string } {
+  return {
+    day: format(at, "en", { weekday: "short" }).toLowerCase(),
+    time: format(at, "en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+  };
+}
+
 /** The Monday of the week of this Saturday (`YYYY-MM-DD`): `11 січня` or `11 January`. */
 export function mondayInWords(saturday: string, lang: Locale): string {
   const noon = new Date(`${saturday}T10:00:00Z`);
