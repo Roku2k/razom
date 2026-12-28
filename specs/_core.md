@@ -27,6 +27,8 @@ so they can meet new people offline.
 | **Code holder** | The one confirmed user per breakfast who sees the 4-digit check-in code. Chosen at the 12 h check (spec 03). |
 | **Arrived** | State of a confirmed user whose check-in succeeded. |
 | **Held breakfast** | A breakfast that was not cancelled and has at least 3 arrived users. Group composition is checked only at the 12 h check, not after the meetup. |
+| **Scheduled breakfast** | A breakfast that passed the 24 h check (spec 07). Nobody can join it any more. |
+| **Confirmed breakfast** | A breakfast that passed the 12 h check (spec 07) and will take place. Not the same as a confirmed user. |
 | **Cancelled breakfast** | A breakfast stopped by one of the cancellation checks. No charge, no effect on attendance record. |
 | **No-show** | A confirmed user who did not check in during the window ("not arrived" in spec 03), or who left after the 24 h check. |
 | **Attendance record** | Per user: number of breakfasts attended (arrived) and number of no-shows. "Best attendance record" = most breakfasts attended. |
@@ -78,7 +80,7 @@ so they can meet new people offline.
 | SignInCode | id, method, address, codeHash, ipHash, status (sending / sent / failed), wrongAttempts, createdAt, usedAt |
 | Session | tokenHash, userId, createdAt, expiresAt |
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
-| Breakfast | id, venueId, startsAt (Europe/Kyiv), status (forming / scheduled / confirmed / in_progress / held / not_held / cancelled), createdAt |
+| Breakfast | id, venueId, startsAt (Europe/Kyiv), status (forming / scheduled / confirmed / in_progress / held / not_held / cancelled), cancelReason, createdAt |
 | Membership | id, breakfastId, userId, status (joined / confirmed / left / lost_spot / arrived / no_show), joinedAt, confirmedAt, leftAt, hereAt, arrivedAt, failedAttempts, lockedUntil |
 | CheckInCode | breakfastId, code, holderUserId (null if every member left), createdAt, revokedAt (set when a handover replaces it) |
 | Venue | id, name, address |

@@ -31,7 +31,7 @@ no-show rules and the "held breakfast" metric rely on real attendance.
 
 ### 3.2 Caller responsibilities (not this module)
 - Cancellation checks, including the men-only rule at the 12 h check, are done by the
-  caller (cancellation logic, a later spec). `createCheckIn` is called only for a
+  caller (07-checks.md; the server spec of F-03 adds the call there). `createCheckIn` is called only for a
   breakfast that passed the 12 h check; it re-checks only status and confirmed count
   (AC-03-1, AC-03-2) as a safety net.
 - If members leave after the 12 h check and fewer than 3 stay confirmed, the breakfast
