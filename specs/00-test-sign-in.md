@@ -139,7 +139,7 @@ works only when the first three variables of section 3 have their values; otherw
 **Whole system**
 - AC-00-34 (manual): On dev, Valerii signs in with `new-1@razom.test` and the test code and lands on step 1 of the
   profile. The same works with `+380 00 000 00 01`.
-- AC-00-35 (manual): On dev, Valerii signs in as `woman1@razom.test` and `/account` shows her name, age, interests
+- AC-00-35 (manual): On dev, Valerii signs in as `woman1@razom.test`, and **Profile** (`/account`) shows her name, age, interests
   and photo.
 - AC-00-36 (manual): On the `release` address, asking for a code for `new-1@razom.test` shows the general error,
   because Resend refuses the address or has no key there.
