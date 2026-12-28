@@ -18,6 +18,7 @@ export type AboutProfile = {
   firstName: string | null;
   /** `YYYY-MM-DD`. A saved birth date cannot be changed. */
   birthDate: string | null;
+  /** A saved gender cannot be changed. */
   gender: string | null;
   /** Only for an account that signs in by Telegram; otherwise the field is not on the page. */
   email?: string | null;
@@ -28,11 +29,13 @@ export type AboutProfile = {
 
 const FIELDS: readonly Field[] = ["photo", "firstName", "birthDate", "gender", "email"];
 const HINT_ID = "profile-birthDate-hint";
+const GENDER_HINT_ID = "profile-gender-hint";
 
 /** Step 1: about you (spec 02-profile-screens, section 5). */
 export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfile }) {
   const hasEmail = profile.email !== undefined;
   const locked = profile.birthDate !== null;
+  const savedGender = profile.gender === "female" || profile.gender === "male" ? profile.gender : null;
   const savedDate = profile.birthDate === null ? "" : birthDateFromIso(profile.birthDate);
 
   const form = useStepForm({ lang, fields: FIELDS, next: `/${lang}/profile/interests` });
@@ -40,7 +43,7 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
   const [values, setValues] = useState<AboutValues>({
     firstName: profile.firstName ?? "",
     birthDate: savedDate,
-    gender: profile.gender === "female" || profile.gender === "male" ? profile.gender : null,
+    gender: savedGender,
     email: profile.email ?? "",
   });
   const [photoUrl, setPhotoUrl] = useState(profile.photoUrl);
@@ -51,9 +54,11 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
   // Comes back to what was typed last. After the first render, so the server's HTML still matches.
   useEffect(() => {
     const kept = loadKept(profile.id);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from sessionStorage
-    if (kept) setValues({ ...kept, birthDate: locked ? savedDate : kept.birthDate });
-  }, [profile.id, locked, savedDate]);
+    if (kept) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from sessionStorage
+      setValues({ ...kept, birthDate: locked ? savedDate : kept.birthDate, gender: savedGender ?? kept.gender });
+    }
+  }, [profile.id, locked, savedDate, savedGender]);
 
   function change<K extends keyof AboutValues>(field: K, value: AboutValues[K]) {
     const next = { ...values, [field]: value };
@@ -84,7 +89,7 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
       {
         firstName: values.firstName,
         ...(locked ? {} : { birthDate: birthDateToIso(values.birthDate) }),
-        gender: values.gender,
+        ...(savedGender ? {} : { gender: values.gender }),
         ...(hasEmail ? { email: values.email } : {}),
       },
       photoUrl ? {} : { photo: t("profile.photoMissing") },
@@ -173,7 +178,7 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
           <ErrorText id={errorId("birthDate")} text={errors.birthDate} />
         </div>
 
-        <div role="group" aria-labelledby="profile-gender-label" {...described(errors.gender, errorId("gender"))}>
+        <div role="group" aria-labelledby="profile-gender-label" {...described(errors.gender, errorId("gender"), GENDER_HINT_ID)}>
           <p id="profile-gender-label" className={labelClass}>
             {t("profile.gender")}
           </p>
@@ -183,6 +188,7 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
                 key={gender}
                 id={index === 0 ? fieldId("gender") : undefined}
                 type="button"
+                disabled={savedGender !== null}
                 aria-pressed={values.gender === gender}
                 onClick={() => change("gender", gender)}
                 className={`min-h-13 rounded-2xl border px-3 text-base font-semibold ${
@@ -190,13 +196,18 @@ export function AboutStep({ lang, profile }: { lang: Locale; profile: AboutProfi
                     ? "border-sun bg-sun"
                     : errors.gender
                       ? "border-danger"
-                      : "border-field-border"
+                      : savedGender
+                        ? "border-field-border bg-surface-sunken text-ink-muted"
+                        : "border-field-border"
                 }`}
               >
                 {t(`profile.${gender}`)}
               </button>
             ))}
           </div>
+          <p id={GENDER_HINT_ID} className="mt-2 text-[13px] text-ink-muted">
+            {savedGender ? t("profile.genderLocked") : t("profile.genderHint")}
+          </p>
           <ErrorText id={errorId("gender")} text={errors.gender} />
         </div>
 

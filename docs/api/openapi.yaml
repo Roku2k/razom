@@ -237,6 +237,7 @@ paths:
           $ref: '#/components/responses/Error'
           description: |
             `BIRTHDATE_LOCKED`: the birth date was already saved and cannot be changed.
+            `GENDER_LOCKED`: the gender was already saved and cannot be changed.
             `EMAIL_LOCKED`: the user signs in with this email address, so it cannot be changed.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
@@ -873,6 +874,7 @@ components:
         gender:
           type: [string, 'null']
           enum: [female, male, null]
+          description: Locked after first save, like the birth date.
           examples: [male]
         interests:
           type: array
@@ -935,6 +937,7 @@ components:
         gender:
           type: string
           enum: [female, male]
+          description: Can be set once.
         interests:
           type: array
           items:

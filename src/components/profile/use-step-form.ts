@@ -14,7 +14,7 @@ export const errorId = (field: Field) => `profile-${field}-error`;
 export const FORM_ERROR_ID = "profile-form-error";
 export const SUBMIT_ID = "profile-submit";
 
-const LOCKED: Record<string, Field> = { BIRTHDATE_LOCKED: "birthDate", EMAIL_LOCKED: "email" };
+const LOCKED: Record<string, Field> = { BIRTHDATE_LOCKED: "birthDate", GENDER_LOCKED: "gender", EMAIL_LOCKED: "email" };
 
 /**
  * Checking and saving, the same for the three steps (spec 02-profile-screens, section 4).

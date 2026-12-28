@@ -51,12 +51,24 @@ describe("the fields", () => {
     expect(screen.getByText(t.birthDateLocked)).toBeTruthy();
     expect(screen.queryByText(t.birthDateHint)).toBeNull();
     expect(button(t.female).getAttribute("aria-pressed")).toBe("true");
+    expect([button(t.female).disabled, button(t.male).disabled]).toEqual([true, true]);
+    expect(screen.getByText(t.genderLocked)).toBeTruthy();
+    expect(screen.queryByText(t.genderHint)).toBeNull();
     expect(field(t.email).value).toBe("olena@example.com");
     expect((screen.getByAltText(t.photoAlt) as HTMLImageElement).getAttribute("src")).toBe("/api/v1/photos/p1");
     const calls = fakeApi({ status: 200, body: {} });
     await user.click(button(t.continue));
     await flush();
-    expect(calls[0].body).toEqual({ firstName: "Olena", gender: "female", email: "olena@example.com" });
+    expect(calls[0].body).toEqual({ firstName: "Olena", email: "olena@example.com" });
+  });
+
+  it("AC-02-32: without a saved gender the buttons work and the hint is shown", async () => {
+    const t = show();
+    expect(screen.getByText(t.genderHint)).toBeTruthy();
+    await user.click(button(t.female));
+    await user.click(button(t.male));
+    expect(button(t.male).getAttribute("aria-pressed")).toBe("true");
+    expect(button(t.female).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("AC-02-32: an email account has no email field", () => {
@@ -564,7 +576,7 @@ describe("coming back to the page", () => {
     expect(values(again(SAVED))).toEqual(["Zorianna", "14.05.1993", "true", ""]);
   });
 
-  it("AC-02-55: after saving the saved values are shown; values typed later win, except the birth date", async () => {
+  it("AC-02-55: after saving the saved values are shown; values typed later win, except the birth date and the gender", async () => {
     fakeApi({ status: 200, body: {} });
     let t = show();
     await fill(t);
@@ -577,12 +589,22 @@ describe("coming back to the page", () => {
     expect(field(t.birthDate).readOnly).toBe(true);
     expect(dialog()).toBeNull();
     fireEvent.change(field(t.firstName), { target: { value: "Zorianna" } });
-    await user.click(button(t.male));
+    expect(button(t.male).disabled).toBe(true);
     fireEvent.change(field(t.email), { target: { value: "z@example.com" } });
     t = again(SAVED);
-    expect(values(t)).toEqual(["Zorianna", "14.05.1993", "false", "z@example.com"]);
-    expect(button(t.male).getAttribute("aria-pressed")).toBe("true");
+    expect(values(t)).toEqual(["Zorianna", "14.05.1993", "true", "z@example.com"]);
+    expect(button(t.female).getAttribute("aria-pressed")).toBe("true");
     expect(field(t.birthDate).readOnly).toBe(true);
+  });
+
+  it("AC-02-55: an older kept gender never replaces the saved one (EC-02-13)", async () => {
+    const first = render(<AboutStep lang="en" profile={{ ...SAVED, gender: null }} />);
+    const t = text("en").profile;
+    await user.click(button(t.male));
+    first.unmount();
+    show(SAVED);
+    expect(button(t.female).getAttribute("aria-pressed")).toBe("true");
+    expect(button(t.male).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("AC-02-55: an older kept birth date never replaces the saved one (EC-02-13)", async () => {

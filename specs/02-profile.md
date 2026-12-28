@@ -69,10 +69,11 @@ Checks, in this order:
 | 1 | Not a JSON object, or none of the fields above | 400 `VALIDATION_ERROR` without `fields` |
 | 2 | One or more fields are not allowed | 400 `VALIDATION_ERROR` with `fields`: each wrong field and its text. An age outside 20–45 is reported under `birthDate` too |
 | 3 | A birth date is saved already and another one is sent | 409 `BIRTHDATE_LOCKED` |
-| 4 | The account signs in by email and another email is sent | 409 `EMAIL_LOCKED` |
-| 5 | All good | 200 with the profile |
+| 4 | A gender is saved already and another one is sent | 409 `GENDER_LOCKED` |
+| 5 | The account signs in by email and another email is sent | 409 `EMAIL_LOCKED` |
+| 6 | All good | 200 with the profile |
 
-- Sending the saved birth date or the sign-in email again is not an error and changes nothing. For
+- Sending the saved birth date, the saved gender or the sign-in email again is not an error and changes nothing. For
   the saved birth date the age is not checked again, so a user who turned 46 has no problem
   (FR-02.2).
 - The checks go in order: if a birth date is saved and another one with a wrong age is sent, the answer
@@ -203,6 +204,7 @@ The sign-in check reads the account often, so it must never load `photos.data`.
 | Key | Ukrainian | English |
 |---|---|---|
 | `errors.BIRTHDATE_LOCKED` | Дату народження вже збережено, змінити її не можна. | The birth date is already saved and can't be changed. |
+| `errors.GENDER_LOCKED` | Стать уже збережено, змінити її не можна. | The gender is already saved and can't be changed. |
 | `errors.EMAIL_LOCKED` | Ви входите за цією адресою, тому змінити її не можна. | You sign in with this email address, so it can't be changed. |
 | `errors.IMAGE_TOO_SMALL` | Фото замале. Потрібно щонайменше 400 × 400 пікселів. | The photo is too small. It needs at least 400 × 400 pixels. |
 | `errors.FILE_TOO_LARGE` | Фото завелике. Оберіть інше. | The photo is too large. Please choose another one. |
@@ -244,6 +246,9 @@ the test with `sharp`; no photos of real people in the repo.
   Two different fields sent with `Promise.all` are both saved. PGlite runs these one after the
   other, so the tests prove only the final state; the lock on the user's row is checked in review.
   The same birth date alone in the request gives 200, and another date with a wrong age gives 400.
+- AC-02-7b (test): After the gender is saved, the other one gives 409 `GENDER_LOCKED` and changes nothing, also not
+  the other fields in the same request. The same one gives 200. Both genders sent with `Promise.all` give one 200
+  and one 409. With another birth date and another gender in one request the answer is `BIRTHDATE_LOCKED`.
 - AC-02-8 (test): An email account gets 409 for another email and 200 for its own in capital letters.
   A Telegram account can change its email, also to one that another account uses.
 - AC-02-9 (test): 3 and 7 interests are accepted in the order sent; 2, 8, a repeated ID, an unknown ID
@@ -290,7 +295,8 @@ the test with `sharp`; no photos of real people in the repo.
   the profile and can change it. Accepted for the MVP.
 - EC-02-3: A user turns 46 → nothing changes (FR-02.2). Covered by AC-02-7.
 - EC-02-4: Two photos are uploaded at the same moment → the last one saved stays; one row (AC-02-18).
-- EC-02-5: The person chose the wrong birth date → support corrects it by hand (FR-02.3).
+- EC-02-5: The person chose the wrong birth date or gender → support corrects it by hand (FR-02.3). The gender is
+  locked because the group rules depend on it: at most 3 women and 3 men.
 
 ## 12. States
 | Profile | Becomes | When |
