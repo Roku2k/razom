@@ -8,6 +8,7 @@ import type { Db } from "@/lib/auth/deps";
 import { createTestDb, fakeServices, makeDeps, resetTables, SECRET, type TestDb } from "@/lib/auth/test-helpers";
 import { getPhoto, json, removeUser } from "@/lib/profile/test-helpers";
 import {
+  addConfirmed,
   breakfast,
   clockAt,
   confirm,
@@ -54,11 +55,12 @@ const row = async (userId = me.id) => {
   return found;
 };
 const eventNames = async () => (await test.db.select().from(events).orderBy(events.id)).map((e) => e.name);
-/** A fresh breakfast with `me` in this status. */
+/** A fresh breakfast with `me` in this status, and with three confirmed members. */
 async function given(status: string, startsAt = SATURDAY) {
   await test.db.delete(breakfasts);
   const id = await breakfast(test, startsAt, [me]);
   await setStatus(test, me.id, status);
+  await addConfirmed(test, id);
   return id;
 }
 
@@ -75,7 +77,10 @@ it("AC-06-1: who gets 401, 403, 404, 409 and 503, and nothing is saved", async (
     expect(await answer(await call(deps, outsider.token, id))).toMatchObject({ status: 403, code: "NOT_A_MEMBER" });
     for (const status of ["left", "lost_spot"]) {
       await setStatus(test, me.id, status);
-      expect(await answer(await call(deps, me.token, id)), status).toMatchObject({ status: 403, code: "NOT_A_MEMBER" });
+      // Spec 07, section 6: a member who lost the spot can't confirm because of the time.
+      const late = call === confirm && status === "lost_spot";
+      const expected = late ? { status: 409, code: "CONFIRM_CLOSED" } : { status: 403, code: "NOT_A_MEMBER" };
+      expect(await answer(await call(deps, me.token, id)), status).toMatchObject(expected);
       expect((await row()).status).toBe(status);
     }
     await setStatus(test, me.id, "joined");
@@ -98,7 +103,10 @@ describe("confirming", () => {
     const id = await given("joined");
     const res = await confirm(deps, me.token, id.toUpperCase());
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await answer(res)).toMatchObject({ status: 200, id, myStatus: "confirmed", members: [{ isMe: true }] });
+    const members = (await json(res.clone())).members;
+    expect(await answer(res)).toMatchObject({ status: 200, id, myStatus: "confirmed" });
+    expect(members.filter((m: { isMe: boolean }) => m.isMe)).toHaveLength(1);
+    expect(members).toHaveLength(4);
     expect(await row()).toMatchObject({ status: "confirmed", confirmedAt: new Date("2027-01-04T10:00:00Z"), leftAt: null });
   });
 
@@ -112,7 +120,8 @@ describe("confirming", () => {
     }
     const late = await given("joined");
     expect(await answer(await confirm(deps, me.token, late))).toMatchObject({ status: 409, code: "CONFIRM_CLOSED" });
-    expect(await row()).toMatchObject({ status: "joined", confirmedAt: null });
+    // The 12 h check took the spot (spec 07).
+    expect(await row()).toMatchObject({ status: "lost_spot", confirmedAt: null });
   });
 
   it("AC-06-3: the same user twice with Promise.all: one 200 and one 409", async () => {
@@ -128,10 +137,11 @@ describe("confirming", () => {
   for (const [startsAt, last, closed] of clocks) {
     it(`AC-06-4: when the clocks change, the last second for ${startsAt} is ${last}`, async () => {
       const id = await given("joined", startsAt);
-      clockAt(closed);
-      expect((await answer(await confirm(deps, me.token, id))).code).toBe("CONFIRM_CLOSED");
       clockAt(last);
       expect((await confirm(deps, me.token, id)).status).toBe(200);
+      const late = await given("joined", startsAt);
+      clockAt(closed);
+      expect((await answer(await confirm(deps, me.token, late))).code).toBe("CONFIRM_CLOSED");
     });
   }
 });
@@ -140,13 +150,12 @@ describe("leaving", () => {
   const cases: [string, string, string | undefined, object, string?][] = [
     ["joined", "2027-01-04T12:00:00+02:00", undefined, { status: 200, noShowRecorded: false }],
     ["joined", "2027-01-08T11:00:00+02:00", undefined, { status: 200, noShowRecorded: false }],
-    ["joined", "2027-01-08T23:30:00+02:00", undefined, { status: 200, noShowRecorded: false }],
+    ["joined", "2027-01-08T22:59:59+02:00", undefined, { status: 200, noShowRecorded: false }],
     ["confirmed", "2027-01-08T10:59:59+02:00", undefined, { status: 200, noShowRecorded: false }],
     ["confirmed", "2027-01-08T11:00:00+02:00", undefined, { status: 409, code: "NO_SHOW_WARNING" }],
     ["confirmed", "2027-01-08T11:00:00+02:00", ACCEPT, { status: 200, noShowRecorded: true }],
     ["confirmed", "2027-01-09T10:59:59+02:00", ACCEPT, { status: 200, noShowRecorded: true }],
     ["confirmed", "2027-01-09T11:00:00+02:00", ACCEPT, { status: 409, code: "ALREADY_STARTED" }],
-    ["joined", "2027-01-09T11:00:00+02:00", ACCEPT, { status: 409, code: "ALREADY_STARTED" }],
     ["arrived", "2027-01-09T10:55:00+02:00", ACCEPT, { status: 409, code: "CANNOT_LEAVE_AFTER_ARRIVAL" }],
     ["confirmed", "2027-01-09T10:59:59+02:00", undefined, { status: 200, noShowRecorded: false }, SUNDAY],
     ["confirmed", "2027-01-09T11:00:00+02:00", undefined, { status: 409, code: "NO_SHOW_WARNING" }, SUNDAY],
@@ -266,7 +275,7 @@ describe("saving", () => {
 
   it("AC-06-10: when saving fails: 503, nothing saved, one log line", async () => {
     const id = await given("joined");
-    await test.client.exec("alter table memberships add constraint stuck check (status = 'joined')");
+    await test.client.exec("alter table memberships add constraint stuck check (status = 'joined') not valid");
     try {
       for (const call of [confirm, leave]) {
         deps.log.mockClear();

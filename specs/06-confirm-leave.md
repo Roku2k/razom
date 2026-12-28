@@ -38,10 +38,10 @@ No body; anything sent is ignored. Checks, in this order:
 |---|---|---|
 | 1 | Not signed in, or the account is removed | 401 `UNAUTHORIZED` or 403 `ACCOUNT_REMOVED` |
 | 2 | Unknown ID, or a text that is not an ID | 404 `NOT_FOUND` |
-| 3 | The user is not an active member | 403 `NOT_A_MEMBER` |
-| 4 | The breakfast is cancelled | 409 `BREAKFAST_CANCELLED` |
-| 5 | The user's status is not `joined` | 409 `ALREADY_CONFIRMED`, also after the deadline, and also for `arrived` and `no_show` |
-| 6 | `confirmDeadline` has come | 409 `CONFIRM_CLOSED`; the member is `lost_spot` by then, and gets this answer instead of the one in row 3 (07-checks.md, section 6) |
+| 3 | The user is `lost_spot`, because `confirmDeadline` has come (07-checks.md, section 6) | 409 `CONFIRM_CLOSED` |
+| 4 | The user is not an active member | 403 `NOT_A_MEMBER` |
+| 5 | The breakfast is cancelled | 409 `BREAKFAST_CANCELLED` |
+| 6 | The user's status is not `joined` | 409 `ALREADY_CONFIRMED`, also after the deadline, and also for `arrived` and `no_show` |
 | 7 | All good | 200 with the `Breakfast`, now with `myStatus` `confirmed` |
 
 The user becomes `confirmed`, and `confirmed_at` is saved. A user can confirm in a group of any size, also alone.
@@ -53,7 +53,7 @@ fields are ignored. Checks, in this order:
 
 | # | Situation | Answer |
 |---|---|---|
-| 1–4 | as in 4.1 | as in 4.1 |
+| 1–4 | as rows 1, 2, 4 and 5 of 4.1; a `lost_spot` member is not an active member | as in 4.1 |
 | 5 | The breakfast has started | 409 `ALREADY_STARTED` |
 | 6 | The user is `arrived` | 409 `CANNOT_LEAVE_AFTER_ARRIVAL` |
 | 7 | It is a late leave, without `acceptNoShow` | 409 `NO_SHOW_WARNING`; nothing is saved |
@@ -195,12 +195,13 @@ The date in `leave.week` after 200 is the one the page already had. After 200 th
 
 ## 10. Acceptance criteria
 As in 05-join.md: PGlite with all migrations, complete profiles, and the clock on Monday 4 January 2027, 12:00 in Kyiv unless
-said otherwise. The breakfast is on Saturday 9 January. States that nothing can produce yet are inserted into the tables.
+said otherwise. The breakfast is on Saturday 9 January. At a time less than 24 hours before
+the start it needs enough confirmed members to pass the checks (07-checks.md, section 9). States that nothing can produce yet are inserted into the tables.
 
 Server:
 - AC-06-1 (test): Both endpoints give 401 without a session, 403 `ACCOUNT_REMOVED` for a removed account, 503 without a database, 404 for an
-  unknown ID and for `abc`, 403 `NOT_A_MEMBER` for an outsider and for a member who is `left` or `lost_spot`, and 409
-  `BREAKFAST_CANCELLED` for a cancelled breakfast. Nothing is saved.
+  unknown ID and for `abc`, 403 `NOT_A_MEMBER` for an outsider and for a member who is `left`, and 409
+  `BREAKFAST_CANCELLED` for a cancelled breakfast. A `lost_spot` member gets 409 `CONFIRM_CLOSED` for confirming and 403 `NOT_A_MEMBER` for leaving. Nothing is saved.
 - AC-06-2 (test): A `joined` user who confirms gets 200 with `myStatus` `confirmed`; `confirmed_at` is the time of the clock.
 - AC-06-3 (test): Confirming on Friday 22:59:59 gives 200, at 23:00:00 `CONFIRM_CLOSED`. A `confirmed` user gets `ALREADY_CONFIRMED` before and
   after the deadline. The same user confirming twice with `Promise.all` gets one 200 and one 409.
@@ -215,7 +216,7 @@ Server:
   | `confirmed` | Friday 10:59:59 | no | 200, `noShowRecorded` false |
   | `confirmed` | Friday 11:00:00 | no | 409 `NO_SHOW_WARNING`, nothing saved |
   | `confirmed` | Friday 11:00:00; Saturday 10:59:59 | `true` | 200, `noShowRecorded` true, `confirmed_at` kept |
-  | `confirmed` or `joined` | Saturday 11:00:00 | `true` | 409 `ALREADY_STARTED` |
+  | `confirmed` | Saturday 11:00:00 | `true` | 409 `ALREADY_STARTED` |
   | `arrived` | Saturday 10:55 | `true` | 409 `CANNOT_LEAVE_AFTER_ARRIVAL` |
 
   For a breakfast on Sunday 10 January, leaving as `confirmed` is free on Saturday at 10:59:59 and gets the warning at 11:00:00.
@@ -282,8 +283,7 @@ Pages (each in `uk` and `en`):
 | `confirmed` | `left` | leaves before the start; a late leave is a no-show | the same, with `leave.doneNoShow` |
 
 ## 13. Out of scope
-- The 24 h and 12 h checks, taking away unconfirmed spots (FR-06.2) and what people see after a cancellation: F-07, the next spec. Those checks must take the
-  same lock as 4.3.
+- The 24 h and 12 h checks, taking away unconfirmed spots (FR-06.2) and what people see after a cancellation: 07-checks.md.
 - Pauses and warnings after a no-show, and counting them (F-04). Until then the pages say "no-show" without a consequence.
 - The safety button, reports and the question why somebody leaves (F-11). The prototype has them in one panel with leaving.
   Valerii decided on 28 December 2026 to leave the question out for now.

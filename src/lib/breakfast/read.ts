@@ -27,7 +27,9 @@ export function readMine(db: Reader, userId: string) {
       id: breakfasts.id,
       startsAt: breakfasts.startsAt,
       status: breakfasts.status,
+      cancelReason: breakfasts.cancelReason,
       myStatus: memberships.status,
+      joinedAt: memberships.joinedAt,
     })
     .from(memberships)
     .innerJoin(breakfasts, eq(breakfasts.id, memberships.breakfastId))
@@ -35,7 +37,7 @@ export function readMine(db: Reader, userId: string) {
     .orderBy(desc(breakfasts.startsAt));
 }
 
-type Mine = Awaited<ReturnType<typeof readMine>>[number];
+export type Mine = Awaited<ReturnType<typeof readMine>>[number];
 
 export const isUpcoming = (b: Mine, at: Date) =>
   isActive(b.myStatus) && b.status !== "cancelled" && !isOver(b.startsAt, at);
@@ -77,8 +79,8 @@ export async function readBreakfast(db: Reader, id: string, user: SignedInUser) 
     startsAt: iso(breakfast.startsAt),
     confirmDeadline: iso(new Date(breakfast.startsAt.getTime() - CONFIRM_CLOSES)),
     status: breakfast.status,
-    // The specs of F-07 and F-08 replace these two.
-    cancelReason: null,
+    cancelReason: breakfast.cancelReason,
+    // The spec of F-08 replaces this.
     venue: null,
     myStatus: me.status,
     // Only these fields: never the phone, email, birth date, gender or user ID (FR-02.5).

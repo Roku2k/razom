@@ -1,0 +1,2 @@
+ALTER TABLE "breakfasts" ADD COLUMN "cancel_reason" text;--> statement-breakpoint
+ALTER TABLE "breakfasts" ADD CONSTRAINT "breakfasts_cancel_reason_check" CHECK ("breakfasts"."cancel_reason" in ('NOT_ENOUGH_JOINED', 'NOT_ENOUGH_CONFIRMED', 'NO_WOMEN'));

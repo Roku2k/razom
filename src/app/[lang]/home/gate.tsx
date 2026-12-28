@@ -11,8 +11,9 @@ import { ReloadOnReturn } from "@/components/reload-on-return";
 import type { Locale } from "@/i18n/config";
 import { getTranslator } from "@/i18n/messages";
 import { now } from "@/lib/auth/clock";
-import { startInWords } from "@/lib/breakfast/dates";
+import { dayAndTime, startInWords } from "@/lib/breakfast/dates";
 import { isConfirmed, phaseOf } from "@/lib/breakfast/phase";
+import type { Notice, PageBreakfast } from "@/lib/breakfast/page-breakfast";
 import type { Breakfast } from "@/lib/breakfast/read";
 import { signedInPage } from "../signed-in-page";
 
@@ -23,6 +24,48 @@ function JoinCard({ lang, nextAvailableWeek }: { lang: Locale; nextAvailableWeek
       <h2 className={titleClass}>{t("home.joinTitle")}</h2>
       <p className="text-[15px] leading-normal text-on-ink-muted">{t("home.joinText")}</p>
       <JoinButton lang={lang} nextAvailableWeek={nextAvailableWeek} />
+    </section>
+  );
+}
+
+const REASONS = {
+  NOT_ENOUGH_JOINED: "home.cancelledJoined",
+  NOT_ENOUGH_CONFIRMED: "home.cancelledConfirmed",
+  NO_WOMEN: "home.cancelledMix",
+} as const;
+
+/** What happened to the last breakfast (spec 07-checks, section 7). */
+function NoticeBox({ lang, notice }: { lang: Locale; notice: Notice }) {
+  const t = getTranslator(lang);
+  const cancelled = notice.kind === "cancelled";
+  const reason = cancelled ? REASONS[notice.reason as keyof typeof REASONS] : undefined;
+  const texts = cancelled
+    ? [reason && t(reason), t("home.cancelledFree")]
+    : [t("home.lostSpotText", dayAndTime(new Date(notice.confirmDeadline)))];
+  return (
+    <section className="mt-5 flex flex-col gap-1.5 rounded-2xl border-[1.5px] border-sun bg-sun-soft p-4">
+      <h2 className="text-lg leading-tight font-extrabold">{t(cancelled ? "home.cancelled" : "home.lostSpot")}</h2>
+      <p className="text-sm font-bold">{startInWords(notice.startsAt, lang)}</p>
+      {texts.map((text) => text && (
+        <p key={text} className="text-sm leading-normal text-ink-muted">
+          {text}
+        </p>
+      ))}
+    </section>
+  );
+}
+
+/** Another breakfast after a cancellation. The button is the usual one. */
+function OfferCard({ lang, offer }: { lang: Locale; offer: NonNullable<PageBreakfast["offer"]> }) {
+  const t = getTranslator(lang);
+  return (
+    <section className="mt-5 flex flex-col gap-4 rounded-3xl bg-ink p-6 text-on-ink">
+      <h2 className="text-sm font-bold text-on-ink-muted">{t("home.offer")}</h2>
+      <div>
+        <p className="text-[22px] leading-tight font-extrabold tracking-[-0.02em]">{startInWords(offer.startsAt, lang)}</p>
+        <p className="mt-1 text-[15px] text-on-ink-muted">{t("group.count", { count: offer.count })}</p>
+      </div>
+      <JoinButton lang={lang} nextAvailableWeek={null} />
     </section>
   );
 }
@@ -44,7 +87,7 @@ function JoinedCard({ lang, breakfast }: { lang: Locale; breakfast: Breakfast })
         {phaseTitle(lang, phase, breakfast)}
       </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <MemberPhotos members={breakfast.members} size="small" />
+        <MemberPhotos breakfast={breakfast} size="small" />
         <p className="text-sm font-bold">{t("group.count", { count: breakfast.members.length })}</p>
       </div>
       <a href={`/${lang}/group`} className={primaryClass}>
@@ -67,7 +110,7 @@ export async function HomeGate({ lang }: { lang: Locale }) {
   }
 
   const t = getTranslator(lang);
-  const { user, breakfast, nextAvailableWeek } = page;
+  const { user, breakfast, nextAvailableWeek, notice, offer } = page;
   return (
     <PageShell lang={lang} menu={<Menu lang={lang} current="home" hasGroup={breakfast !== null} />}>
       <ReloadOnReturn />
@@ -75,8 +118,11 @@ export async function HomeGate({ lang }: { lang: Locale }) {
       <div className="flex-1">
         <p className="text-[13px] text-ink-muted">{t("home.city")}</p>
         <h1 className="text-[22px] font-extrabold break-words">{t("home.hello", { name: user.firstName ?? "" })}</h1>
+        {notice && <NoticeBox lang={lang} notice={notice} />}
         {breakfast ? (
           <JoinedCard lang={lang} breakfast={breakfast} />
+        ) : offer ? (
+          <OfferCard lang={lang} offer={offer} />
         ) : (
           <JoinCard lang={lang} nextAvailableWeek={nextAvailableWeek} />
         )}

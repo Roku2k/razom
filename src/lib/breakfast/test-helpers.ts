@@ -65,6 +65,13 @@ export async function breakfast(
   return id;
 }
 
+/** Three more members who confirmed, so that the breakfast passes the checks of spec 07. */
+export async function addConfirmed(test: TestDb, breakfastId: string) {
+  const people = [await person(test, "female"), await person(test, "female"), await person(test, "male")];
+  for (const p of people) await addMember(test, breakfastId, p.id, "confirmed");
+  return people;
+}
+
 export const setStatus = (test: TestDb, userId: string, status: string) =>
   test.db.update(memberships).set({ status }).where(eq(memberships.userId, userId));
 

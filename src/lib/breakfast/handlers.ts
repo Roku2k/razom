@@ -1,16 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { and, count, eq, gt, inArray } from "drizzle-orm";
-import { breakfasts, memberships, users } from "@/db/schema";
+import { and, count, inArray } from "drizzle-orm";
+import { breakfasts, memberships } from "@/db/schema";
 import { now } from "@/lib/auth/clock";
 import type { AuthDeps } from "@/lib/auth/deps";
 import { guarded } from "@/lib/auth/guarded";
 import { ApiError, jsonResponse } from "@/lib/auth/http";
 import { profileComplete } from "@/lib/profile/complete";
-import { chooseBreakfast, type OpenBreakfast } from "./choose";
-import { takeLock, type Tx } from "./lock";
+import { changeBreakfasts, record, runDueChecks } from "./checks";
+import type { Tx } from "./lock";
 import { ACTIVE } from "./members";
+import { chooseFor } from "./open";
 import { iso, isUpcoming, LOG_BREAKFAST_FAILED, readBreakfast, readMine, UUID, weeklyLimit } from "./read";
-import { isOver, JOIN_CLOSES } from "./time";
+import { isOver } from "./time";
 
 /** Checks 3 and 4 of section 4.1. */
 async function checkMayJoin(tx: Tx, userId: string, at: Date): Promise<void> {
@@ -20,46 +21,15 @@ async function checkMayJoin(tx: Tx, userId: string, at: Date): Promise<void> {
   if (nextAvailableWeek) throw new ApiError("WEEKLY_LIMIT_REACHED", { nextAvailableWeek });
 }
 
-/** Every breakfast that can still be joined, with its active members. */
-async function findOpen(tx: Tx, at: Date): Promise<OpenBreakfast[]> {
-  const open = await tx
-    .select()
-    .from(breakfasts)
-    .where(and(eq(breakfasts.status, "forming"), gt(breakfasts.startsAt, new Date(at.getTime() + JOIN_CLOSES))));
-  if (open.length === 0) return [];
-  const members = await tx
-    .select({
-      breakfastId: memberships.breakfastId,
-      userId: users.id,
-      gender: users.gender,
-      interests: users.interests,
-    })
-    .from(memberships)
-    .innerJoin(users, eq(users.id, memberships.userId))
-    .where(
-      and(
-        inArray(
-          memberships.breakfastId,
-          open.map((b) => b.id),
-        ),
-        inArray(memberships.status, ACTIVE),
-      ),
-    );
-  return open.map((b) => ({ ...b, members: members.filter((m) => m.breakfastId === b.id) }));
-}
-
 /** POST /api/v1/breakfasts/join (spec 05, section 4). */
 export function handleJoin(request: Request, rawDeps?: AuthDeps): Promise<Response> {
   return guarded(request, rawDeps, LOG_BREAKFAST_FAILED, async ({ deps, user, db }) => {
     if (!(await profileComplete(db, user))) throw new ApiError("PROFILE_INCOMPLETE");
 
-    const joined = await db.transaction(async (tx) => {
-      await takeLock(tx);
-      const at = now();
+    const joined = await changeBreakfasts(db, deps, async (tx, at) => {
       await checkMayJoin(tx, user.id, at);
 
-      const person = { userId: user.id, gender: user.gender, interests: user.interests };
-      const choice = chooseBreakfast(person, await findOpen(tx, at), new Set(), at);
+      const { choice } = await chooseFor(tx, user, at);
       let breakfastId: string;
       if ("join" in choice) {
         breakfastId = choice.join;
@@ -71,18 +41,15 @@ export function handleJoin(request: Request, rawDeps?: AuthDeps): Promise<Respon
       return (await readBreakfast(tx, breakfastId, user))!;
     });
 
-    try {
-      await deps.logEvent({ name: "joined", userId: user.id, breakfastId: joined.id });
-    } catch {
-      // The user has joined, with or without the event.
-    }
+    await record(deps, { name: "joined", userId: user.id, breakfastId: joined.id });
     return jsonResponse(joined, 201);
   });
 }
 
 /** GET /api/v1/breakfasts/{id} (spec 05, section 5.1). */
 export function handleGetBreakfast(request: Request, id: string, rawDeps?: AuthDeps): Promise<Response> {
-  return guarded(request, rawDeps, LOG_BREAKFAST_FAILED, async ({ user, db }) => {
+  return guarded(request, rawDeps, LOG_BREAKFAST_FAILED, async ({ deps, user, db }) => {
+    await runDueChecks(db, deps);
     const breakfast = UUID.test(id) ? await readBreakfast(db, id.toLowerCase(), user) : null;
     if (!breakfast) throw new ApiError("NOT_FOUND");
     return jsonResponse(breakfast);
@@ -91,7 +58,8 @@ export function handleGetBreakfast(request: Request, id: string, rawDeps?: AuthD
 
 /** GET /api/v1/me/breakfasts (spec 05, section 5.2). */
 export function handleListMyBreakfasts(request: Request, rawDeps?: AuthDeps): Promise<Response> {
-  return guarded(request, rawDeps, LOG_BREAKFAST_FAILED, async ({ user, db }) => {
+  return guarded(request, rawDeps, LOG_BREAKFAST_FAILED, async ({ deps, user, db }) => {
+    await runDueChecks(db, deps);
     const mine = await readMine(db, user.id);
     if (mine.length === 0) return jsonResponse({ upcoming: [], past: [] });
 
@@ -111,7 +79,9 @@ export function handleListMyBreakfasts(request: Request, rawDeps?: AuthDeps): Pr
 
     const at = now();
     const summary = (b: (typeof mine)[number]) => ({
-      ...b,
+      id: b.id,
+      status: b.status,
+      myStatus: b.myStatus,
       startsAt: iso(b.startsAt),
       membersCount: counts.find((c) => c.breakfastId === b.id)?.members ?? 0,
     });

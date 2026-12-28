@@ -29,7 +29,7 @@ import { breakfasts, memberships, users } from "@/db/schema";
 import { setClock } from "@/lib/auth/clock";
 import { currentSession } from "@/lib/auth/page-session";
 import { createTestDb, resetTables, type TestDb } from "@/lib/auth/test-helpers";
-import { breakfast, clockAt, person, SATURDAY, setStatus, SUNDAY, type TestPerson } from "@/lib/breakfast/test-helpers";
+import { addConfirmed, breakfast, clockAt, person, SATURDAY, setStatus, SUNDAY, type TestPerson } from "@/lib/breakfast/test-helpers";
 import { HomeGate } from "../home/gate";
 import { GroupGate } from "./gate";
 import { LeaveGate } from "./leave/gate";
@@ -73,7 +73,7 @@ async function signIn(change: Partial<typeof users.$inferInsert> = {}) {
 /** A fresh breakfast with this status of mine, and the clock at `at`. */
 async function given(status: string, at: string, startsAt = SATURDAY) {
   await test.db.delete(breakfasts);
-  await breakfast(test, startsAt, [me]);
+  await addConfirmed(test, await breakfast(test, startsAt, [me]));
   await setStatus(test, me.id, status);
   clockAt(at);
 }
@@ -82,11 +82,9 @@ async function open(gate: typeof GroupGate, lang: Lang) {
   return render(await gate({ lang }));
 }
 
-type Row = [status: string, at: string, title: "by" | "closed" | "confirmed", text: "why" | "closed" | "free" | "late" | null, link: boolean];
+type Row = [status: string, at: string, title: "by" | "confirmed", text: "why" | "free" | "late" | null, link: boolean];
 const rows: Row[] = [
   ["joined", "2027-01-08T22:59:59+02:00", "by", "why", true],
-  ["joined", "2027-01-08T23:00:00+02:00", "closed", "closed", true],
-  ["joined", "2027-01-09T11:00:00+02:00", "closed", "closed", false],
   ["confirmed", "2027-01-08T10:59:59+02:00", "confirmed", "free", true],
   ["confirmed", "2027-01-08T11:00:00+02:00", "confirmed", "late", true],
   ["confirmed", "2027-01-09T10:59:59+02:00", "confirmed", "late", true],
@@ -102,8 +100,8 @@ const free = {
 describe("the status on /group and /home", () => {
   for (const lang of langs) {
     const m = messages[lang].group;
-    const titles = { by: by[lang], closed: m.confirmClosed, confirmed: m.confirmed };
-    const texts = { why: m.confirmWhy, closed: m.confirmClosedText, free: free[lang], late: m.leaveIsNoShow };
+    const titles = { by: by[lang], confirmed: m.confirmed };
+    const texts = { why: m.confirmWhy, free: free[lang], late: m.leaveIsNoShow };
     for (const [status, at, title, text, link] of rows) {
       it(`AC-06-12, AC-06-15: ${status} at ${at} (${lang})`, async () => {
         await given(status, at);
@@ -154,8 +152,6 @@ describe("/group/leave", () => {
     it(`AC-06-16: who is sent where (${lang})`, async () => {
       const goes = (to: string) => expect(open(LeaveGate, lang)).rejects.toThrow(`REDIRECT /${lang}/${to}`);
       await goes("home");
-      await given("joined", "2027-01-09T11:00:00+02:00");
-      await goes("group");
       await given("confirmed", "2027-01-09T11:29:59+02:00");
       await goes("group");
       await given("arrived", "2027-01-09T10:55:00+02:00");
@@ -188,7 +184,7 @@ describe("/group/leave", () => {
     it(`AC-06-17: what the page says (${lang})`, async () => {
       const cases: [string, string, boolean][] = [
         ["joined", "2027-01-04T12:00:00+02:00", false],
-        ["joined", "2027-01-09T10:59:59+02:00", false],
+        ["joined", "2027-01-08T22:59:59+02:00", false],
         ["confirmed", "2027-01-08T10:59:59+02:00", false],
         ["confirmed", "2027-01-08T11:00:00+02:00", true],
       ];
