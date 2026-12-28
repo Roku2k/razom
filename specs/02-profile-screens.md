@@ -32,7 +32,7 @@ can change the profile later.
   page, `UNAUTHORIZED` and `ACCOUNT_REMOVED` go to `/<lang>/sign-up`, and `SERVICE_UNAVAILABLE` shows
   only its text. The server fills in the saved values before showing the page.
 - After a correct code (01-sign-in-screens.md, section 4) the app opens `/<lang>/profile/about` if the
-  answer has `isNewUser` true, otherwise `/<lang>/account`.
+  answer has `isNewUser` true, otherwise `/<lang>/home` (05-join-screens.md).
 - Every step can be opened at any time, also before the steps ahead of it.
 - Tab titles, also in the 503 case: `profile.aboutTitle`, `profile.interestsTitle`,
   `profile.icebreakersTitle` and, on `/account`, `account.tabTitle`.
@@ -227,9 +227,10 @@ While the profile is not complete, `account.signOut` stands under **Continue** a
 - `profile.otherQuestion` shows the next question of that list, after the last one the first, and skips
   the one on the other card. The typed answer stays. The field shows an example,
   `icebreakerHints.<id>`.
-- **Done** (`profile.done`) saves the job line and the cards that have an answer, and opens `/account`.
+- **Done** (`profile.done`) saves the job line and the cards that have an answer, and opens `/<lang>/home`
+  (05-join-screens.md).
   A card without an answer, or with only whitespace, is left out. Empty fields clear what was saved.
-- `profile.skip` opens `/account` and saves nothing.
+- `profile.skip` opens `/<lang>/home` and saves nothing.
 
 ## 8. `/<lang>/account`
 **Profile complete** (`profileComplete` is true): photo, first name and age (`Olena, 33`), the job line
@@ -243,8 +244,8 @@ name, birth date, gender, email or photo is missing, otherwise to `/<lang>/profi
 - The age is calculated by the server, as in 02-profile.md, section 3.
 - **Sign out** works as in 01-sign-in-screens.md, section 4.
 - **Language:** if the saved `language` differs from the language of the page, the app sends
-  `PATCH /me` with the page's language when `/account` opens. The person sees nothing of it, whatever the
-  answer is, also 401. Somebody who never opens `/account` keeps the old value; accepted. The page address always decides which language is shown.
+  `PATCH /me` with the page's language when `/home` or `/account` opens. The person sees nothing of it, whatever the
+  answer is, also 401. Somebody who opens neither keeps the old value; accepted. The page address always decides which language is shown.
 
 ## 9. Changes to the server
 **Photos:** the server built in RAZ-20 makes the longer side at most 1080 px. It gets the size formula of
@@ -325,7 +326,7 @@ replaced in tests; the calculation of the size is a separate function with its o
   `ACCOUNT_REMOVED` go to `/<lang>/sign-up`; `SERVICE_UNAVAILABLE` shows only its text; the tab title is
   right. In both languages.
 - AC-02-31 (test): After a correct code, `isNewUser` true opens `/<lang>/profile/about` and false
-  opens `/<lang>/account`.
+  opens `/<lang>/home`.
 - AC-02-32 (test): Step 1 shows the saved values. The email field is there for a Telegram account and
   not for an email account. A saved birth date and a saved gender are shown, cannot be changed and are not sent.
   Without a saved gender the buttons work and `profile.genderHint` is shown.
@@ -381,7 +382,7 @@ replaced in tests; the calculation of the size is a separate function with its o
   `PATCH /me`. The next character is not accepted. Pasting 200 × `😀` leaves 120 whole ones and the
   counter `120 / 120`. An answer with only spaces is left out.
 - AC-02-45 (test): **Done** sends the job line and only the cards with an answer; with everything empty it
-  sends `null` and `[]`. **Skip** sends nothing. Both open `/account`.
+  sends `null` and `[]`. **Skip** sends nothing. Both open `/<lang>/home`.
 - AC-02-46 (test): `/account` shows a complete profile as in section 8, without the job line and
   icebreakers if there are none. Phone, email and birth date are not in the page.
 - AC-02-47 (test): `/account` sends to the right step for: nothing saved, only step 1 without a photo,
@@ -448,7 +449,7 @@ replaced in tests; the calculation of the size is a separate function with its o
 | complete | the profile and `account.edit` |
 
 ## 14. Out of scope
-- Joining a breakfast; it gets its own page later.
+- Joining a breakfast (05-join-screens.md).
 - Choosing a part of the photo, several photos, deleting the photo.
 - Showing the profile to other users (matching spec).
 - Terms and a privacy policy. They are needed before real users join.

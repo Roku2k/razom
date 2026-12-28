@@ -44,14 +44,14 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
 
 | The function gives | `/sign-up` | `/account` |
 |---|---|---|
-| the account | sends to `/<lang>/account` | shows the page; an unfinished profile goes to a step (02-profile-screens.md, section 8) |
+| the account | sends to `/<lang>/home` (05-join-screens.md) | shows the page; an unfinished profile goes to a step (02-profile-screens.md, section 8) |
 | `UNAUTHORIZED` or `ACCOUNT_REMOVED` | shows the steps | sends to `/<lang>/sign-up` |
 | `SERVICE_UNAVAILABLE` | shows the steps | shows only `errors.SERVICE_UNAVAILABLE` |
 
 - A removed person can therefore never be sent back and forth. The old cookie stays until the next
   sign-in or sign-out; it opens nothing.
-- After a correct code the app opens `/<lang>/profile/about` for new people and `/<lang>/account` for
-  returning people (02-profile-screens.md, section 3).
+- After a correct code the app opens `/<lang>/profile/about` for new people and `/<lang>/home` for
+  returning people (05-join-screens.md, section 3.1).
 - **Sign out** calls `/logout`; while it runs, the button cannot be pressed. With 204 or 401 it opens `/<lang>`. Otherwise it shows
   `errors.SERVICE_UNAVAILABLE` above the button.
 - `/sign-up` and `/account` use the page frame of spec 14. Only `/account` has the language switch
