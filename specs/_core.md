@@ -18,7 +18,7 @@ so they can meet new people offline.
 | **User** | A person with an account and a completed profile (first name, birth date, gender, email, 3–7 interests, photo; spec 02). The `users` table also holds accounts whose profile is not finished. |
 | **Breakfast** | One planned meetup: one group, one venue, one date and start time. |
 | **Group** | The users assigned to one breakfast. Size 3–5. |
-| **Join** | A user taps "Join" and is placed into the nearest available breakfast. |
+| **Join** | A user taps "Join" and is placed into the nearest suitable breakfast, or into a new one (spec 05). |
 | **Joined** | State of a user who joined a breakfast and has not left it. |
 | **Confirm** | A joined user confirms they will come. Allowed until 12 h before start. |
 | **Confirmed** | State of a user who confirmed. Only confirmed users can check in. |
@@ -52,7 +52,8 @@ so they can meet new people offline.
 - **Group size:** 3–5 users.
 - **Group composition:** at least 1 woman. Women-only groups are allowed.
   Men-only groups do not go ahead. Default target mix: 3 women + 2 men or 2 women + 3 men.
-- **Frequency:** one breakfast per week per group.
+- **Frequency:** one join per user and breakfast week (Monday to Sunday), also after leaving.
+  A cancelled breakfast does not count (spec 05).
 - **Venue:** chosen by admin; venue name sent to the group 24 h before start.
 - **Cancellation checks:**
   - 24 h before start: cancel if fewer than 3 joined.
@@ -77,8 +78,8 @@ so they can meet new people offline.
 | SignInCode | id, method, address, codeHash, ipHash, status (sending / sent / failed), wrongAttempts, createdAt, usedAt |
 | Session | tokenHash, userId, createdAt, expiresAt |
 | AttendanceRecord | userId, attendedCount, noShowCount, consecutiveAttended |
-| Breakfast | id, venueId, startsAt (Europe/Kyiv), status (planned / cancelled / held / not held) |
-| Membership | breakfastId, userId, status (joined / confirmed / left / arrived / no-show), confirmedAt, hereAt, arrivedAt, failedAttempts, lockedUntil |
+| Breakfast | id, venueId, startsAt (Europe/Kyiv), status (forming / scheduled / confirmed / in_progress / held / not_held / cancelled), createdAt |
+| Membership | id, breakfastId, userId, status (joined / confirmed / left / lost_spot / arrived / no_show), joinedAt, confirmedAt, hereAt, arrivedAt, failedAttempts, lockedUntil |
 | CheckInCode | breakfastId, code, holderUserId (null if every member left), createdAt, revokedAt (set when a handover replaces it) |
 | Venue | id, name, address |
 | Report | id, breakfastId, reporterId, reportedId, reason, createdAt |
