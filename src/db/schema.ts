@@ -117,12 +117,17 @@ export const breakfasts = pgTable(
     id: uuid("id").primaryKey(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     status: text("status").notNull().default("forming"),
+    cancelReason: text("cancel_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check(
       "breakfasts_status_check",
       sql`${t.status} in ('forming', 'scheduled', 'confirmed', 'in_progress', 'held', 'not_held', 'cancelled')`,
+    ),
+    check(
+      "breakfasts_cancel_reason_check",
+      sql`${t.cancelReason} in ('NOT_ENOUGH_JOINED', 'NOT_ENOUGH_CONFIRMED', 'NO_WOMEN')`,
     ),
   ],
 );

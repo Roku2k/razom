@@ -19,7 +19,15 @@
     "howTitle": "How it works",
     "how1": "We find you a group of 3 to 5 people",
     "how2": "At least 3 people are needed, otherwise the breakfast is cancelled",
-    "how3": "Everyone pays for their own order at the café"
+    "how3": "Everyone pays for their own order at the café",
+    "cancelled": "The breakfast is cancelled",
+    "cancelledJoined": "Fewer than 3 people joined, and that's not enough for a breakfast.",
+    "cancelledConfirmed": "Fewer than 3 people confirmed, and that's not enough for a breakfast.",
+    "cancelledMix": "We couldn't put together a mixed group this time.",
+    "cancelledFree": "This doesn't affect your attendance record.",
+    "lostSpot": "Your spot was released",
+    "lostSpotText": "You didn't confirm by {day, select, fri {Friday} sat {Saturday} other {Sunday}}, {time}. This doesn't count as a no-show.",
+    "offer": "The next breakfast with a free spot"
   },
   "signIn": {
     "tabTitle": "Sign in to Razom",
@@ -236,12 +244,12 @@
     "confirmWhy": "Unconfirmed spots are released 12 hours before the breakfast.",
     "confirm": "Confirm I'm coming",
     "confirming": "Confirming…",
-    "confirmClosed": "The time to confirm has passed",
-    "confirmClosedText": "Unconfirmed spots are released 12 hours before the breakfast.",
     "confirmed": "You confirmed",
     "leaveFreeUntil": "Plans changed? Leave before {day, select, fri {Friday} sat {Saturday} other {Sunday}}, {time}. After that it counts as a no-show.",
     "leaveIsNoShow": "If you leave now, it counts as a no-show.",
-    "leave": "Leave the group"
+    "leave": "Leave the group",
+    "waiting": "Waiting for confirmations",
+    "on": "The breakfast is on"
   },
   "leave": {
     "tabTitle": "Leave the group",

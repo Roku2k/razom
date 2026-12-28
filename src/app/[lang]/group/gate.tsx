@@ -22,19 +22,26 @@ function sharedInterests(members: Member[]): string[] {
   return INTERESTS.filter(({ id }) => members.every((m) => m.interests.includes(id))).map(({ id }) => id);
 }
 
-function BreakfastCard({ lang, breakfast: { startsAt, members } }: { lang: Locale; breakfast: Breakfast }) {
+/** From the 24 h check on nobody can join, so nothing says that people are missing (spec 07-checks, section 8). */
+function badge(status: string, needed: number) {
+  if (status === "forming") return needed > 0 ? "group.looking" : "group.forming";
+  return status === "scheduled" ? "group.waiting" : "group.on";
+}
+
+function BreakfastCard({ lang, breakfast }: { lang: Locale; breakfast: Breakfast }) {
   const t = getTranslator(lang);
-  const needed = NEEDED - members.length;
+  const { startsAt, status, members } = breakfast;
+  const needed = status === "forming" ? NEEDED - members.length : 0;
   return (
     <section className="mt-5 flex flex-col gap-4 rounded-3xl bg-ink p-6 text-on-ink">
       <p className="self-start rounded-full bg-sun px-2.5 py-1.5 text-xs font-extrabold text-ink">
-        {t(needed > 0 ? "group.looking" : "group.forming")}
+        {t(badge(status, needed))}
       </p>
       <div>
         <h2 className="text-[22px] leading-tight font-extrabold tracking-[-0.02em]">{startInWords(startsAt, lang)}</h2>
         <p className="mt-1 text-[15px] text-on-ink-muted">{t("home.place")}</p>
       </div>
-      <MemberPhotos members={members} size="large" />
+      <MemberPhotos breakfast={breakfast} size="large" />
       <div className="text-[15px]">
         <p className="font-extrabold">{t("group.count", { count: members.length })}</p>
         {needed > 0 && <p className="mt-0.5 text-on-ink-muted">{t("group.needed", { count: needed })}</p>}
@@ -114,7 +121,7 @@ export async function GroupGate({ lang }: { lang: Locale }) {
             <MemberCard key={member.memberId} lang={lang} member={member} />
           ))}
         </ul>
-        {breakfast.members.length === 1 && (
+        {breakfast.status === "forming" && breakfast.members.length === 1 && (
           <p className="mt-4 text-center text-[13px] text-ink-muted">{t("group.alone")}</p>
         )}
         {canLeave(breakfast.myStatus, startsAt, at) && (

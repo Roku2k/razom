@@ -215,7 +215,7 @@ Server:
   | `confirmed` | Friday 10:59:59 | no | 200, `noShowRecorded` false |
   | `confirmed` | Friday 11:00:00 | no | 409 `NO_SHOW_WARNING`, nothing saved |
   | `confirmed` | Friday 11:00:00; Saturday 10:59:59 | `true` | 200, `noShowRecorded` true, `confirmed_at` kept |
-  | `confirmed` or `joined` | Saturday 11:00:00 | `true` | 409 `ALREADY_STARTED` |
+  | `confirmed` | Saturday 11:00:00 | `true` | 409 `ALREADY_STARTED` |
   | `arrived` | Saturday 10:55 | `true` | 409 `CANNOT_LEAVE_AFTER_ARRIVAL` |
 
   For a breakfast on Sunday 10 January, leaving as `confirmed` is free on Saturday at 10:59:59 and gets the warning at 11:00:00.

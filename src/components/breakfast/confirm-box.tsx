@@ -11,7 +11,7 @@ import { ConfirmButton } from "./confirm-button";
 export function phaseTitle(lang: Locale, phase: Phase, breakfast: Breakfast): string {
   const t = getTranslator(lang);
   if (phase === "confirm") return t("group.confirmBy", dayAndTime(new Date(breakfast.confirmDeadline)));
-  return t(phase === "closed" ? "group.confirmClosed" : "group.confirmed");
+  return t("group.confirmed");
 }
 
 export function ConfirmBox({ lang, breakfast, phase }: { lang: Locale; breakfast: Breakfast; phase: Phase }) {
@@ -19,7 +19,6 @@ export function ConfirmBox({ lang, breakfast, phase }: { lang: Locale; breakfast
   const freeUntil = dayAndTime(new Date(new Date(breakfast.startsAt).getTime() - FREE_LEAVE_ENDS));
   const text = {
     confirm: t("group.confirmWhy"),
-    closed: t("group.confirmClosedText"),
     free: t("group.leaveFreeUntil", freeUntil),
     late: t("group.leaveIsNoShow"),
     fixed: null,

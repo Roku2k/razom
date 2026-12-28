@@ -31,7 +31,7 @@ import { setClock } from "@/lib/auth/clock";
 import { currentSession } from "@/lib/auth/page-session";
 import { createTestDb, resetTables, type TestDb } from "@/lib/auth/test-helpers";
 import { startInWords } from "@/lib/breakfast/dates";
-import { addMember, breakfast, clockAt, person, SATURDAY, setStatus, SUNDAY, type TestPerson } from "@/lib/breakfast/test-helpers";
+import { addConfirmed, addMember, breakfast, clockAt, person, SATURDAY, setStatus, SUNDAY, type TestPerson } from "@/lib/breakfast/test-helpers";
 import { reload } from "@/lib/navigate";
 import { AccountGate } from "../account/gate";
 import { generateMetadata as accountMetadata } from "../account/page";
@@ -242,7 +242,7 @@ describe("AC-05-36b: the weekly limit on /home", () => {
 
   for (const lang of langs) {
     it(`AC-05-36b: a user who left sees the grey button until Sunday night (${lang})`, async () => {
-      await breakfast(test, SATURDAY, [me]);
+      await addConfirmed(test, await breakfast(test, SATURDAY, [me]));
       await setStatus(test, me.id, "left");
       for (const at of ["2027-01-05T12:00:00+02:00", "2027-01-10T23:59:00+02:00"]) {
         clockAt(at);
@@ -256,6 +256,7 @@ describe("AC-05-36b: the weekly limit on /home", () => {
   it("AC-05-36b: the same after the breakfast, but not when it was cancelled", async () => {
     const id = await breakfast(test, SATURDAY, [me]);
     await setStatus(test, me.id, "arrived");
+    await addConfirmed(test, id);
     clockAt("2027-01-09T11:30:00+02:00");
     expect(await grey("uk")).toBe(text.uk);
     await test.db.update(breakfasts).set({ status: "cancelled" }).where(eq(breakfasts.id, id));
@@ -426,7 +427,8 @@ describe("AC-05-43: the browser's back and forward buttons", () => {
 });
 
 it("AC-05-44: /group shows the group until 11:29:59 and then sends to /home", async () => {
-  await breakfast(test, SATURDAY, [me]);
+  await addConfirmed(test, await breakfast(test, SATURDAY, [me]));
+  await setStatus(test, me.id, "confirmed");
   await breakfast(test, SUNDAY, await others(1));
   clockAt("2027-01-09T11:29:59+02:00");
   await open("group");

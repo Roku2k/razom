@@ -8,6 +8,7 @@ import { createTestDb, fakeServices, makeDeps, resetTables, SECRET, type TestDb 
 import { createUser, getPhoto, json, removeUser } from "@/lib/profile/test-helpers";
 import { chooseBreakfast, type OpenBreakfast } from "./choose";
 import {
+  addConfirmed,
   addMember,
   breakfast,
   clockAt,
@@ -116,6 +117,7 @@ describe("joining", () => {
     const before = await test.db.select().from(memberships);
     expect(await error(await join(deps, u.token))).toMatchObject({ status: 409, code: "ALREADY_JOINED" });
     await setStatus(test, u.id, "confirmed");
+    before.push(...(await addConfirmed(test, before[0].breakfastId)).map(() => before[0]));
     clockAt("2027-01-09T11:29:59+02:00");
     expect(await error(await join(deps, u.token))).toMatchObject({ status: 409, code: "ALREADY_JOINED" });
     expect(await test.db.select().from(memberships)).toHaveLength(before.length);
@@ -124,7 +126,7 @@ describe("joining", () => {
   for (const status of ["left", "lost_spot"]) {
     it(`AC-05-5: a user who is ${status} can join again from the next Monday`, async () => {
       const u = await person(test);
-      await breakfast(test, SATURDAY, [u]);
+      await addConfirmed(test, await breakfast(test, SATURDAY, [u]));
       await setStatus(test, u.id, status);
       for (const at of ["2027-01-05T12:00:00+02:00", "2027-01-10T23:59:00+02:00"]) {
         clockAt(at);
@@ -143,6 +145,7 @@ describe("joining", () => {
     const u = await person(test);
     const id = await breakfast(test, SATURDAY, [u]);
     await setStatus(test, u.id, "arrived");
+    await addConfirmed(test, id);
     clockAt("2027-01-09T11:30:00+02:00");
     expect((await error(await join(deps, u.token))).code).toBe("WEEKLY_LIMIT_REACHED");
     await test.db.update(breakfasts).set({ status: "cancelled" }).where(eq(breakfasts.id, id));
@@ -425,8 +428,11 @@ describe("GET /me/breakfasts", () => {
     const old = await breakfast(test, "2026-12-26T09:00:00Z", [u]);
     const id = await breakfast(test, SATURDAY, [u, other, gone]);
     await setStatus(test, gone.id, "left");
+    await setStatus(test, u.id, "confirmed");
+    await setStatus(test, other.id, "confirmed");
+    await addConfirmed(test, id);
     clockAt("2027-01-09T11:29:59+02:00");
-    const summary = { id, startsAt: SATURDAY, status: "forming", myStatus: "joined", membersCount: 2 };
+    const summary = { id, startsAt: SATURDAY, status: "confirmed", myStatus: "confirmed", membersCount: 5 };
     let body = await list();
     expect(body.upcoming).toEqual([summary]);
     expect(body.past.map((b: { id: string }) => b.id)).toEqual([old]);
