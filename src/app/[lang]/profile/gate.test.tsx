@@ -20,6 +20,9 @@ vi.mock("@/lib/profile/complete", async (original) => ({
   ...(await original<typeof import("@/lib/profile/complete")>()),
   findPhotoId: vi.fn(),
 }));
+vi.mock("@/lib/breakfast/page-breakfast", () => ({
+  currentBreakfast: async () => ({ breakfast: null, nextAvailableWeek: null }),
+}));
 vi.mock("@/lib/navigate", () => ({ navigate: vi.fn(), reload: vi.fn() }));
 
 import { currentSession } from "@/lib/auth/page-session";

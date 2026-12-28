@@ -11,6 +11,7 @@ export function PageShell({
   lang,
   leading,
   languageSwitch = false,
+  menu,
   children,
 }: {
   lang: Locale;
@@ -18,11 +19,13 @@ export function PageShell({
   leading?: ReactNode;
   /** Only the home page and `/account` have the switch (spec 14-languages, section 3.2). */
   languageSwitch?: boolean;
+  /** The menu at the bottom (spec 05-join-screens, section 4). */
+  menu?: ReactNode;
   children: ReactNode;
 }) {
   const t = getTranslator(lang);
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col px-6 pt-6 pb-7">
+    <main className={`mx-auto flex min-h-dvh w-full max-w-[390px] flex-col px-6 pt-6 ${menu ? "" : "pb-7"}`}>
       {(leading || languageSwitch) && (
         <div className={`flex items-center ${leading ? "justify-between" : "justify-end"}`}>
           {leading}
@@ -37,6 +40,7 @@ export function PageShell({
         </div>
       )}
       {children}
+      {menu}
     </main>
   );
 }

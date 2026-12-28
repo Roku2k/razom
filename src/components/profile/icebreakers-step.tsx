@@ -25,8 +25,8 @@ export function IcebreakersStep({
   jobLine: string | null;
   icebreakers: { questionId: string; answer: string }[];
 }) {
-  const account = `/${lang}/account`;
-  const form = useStepForm({ lang, fields: FIELDS, next: account });
+  const home = `/${lang}/home`;
+  const form = useStepForm({ lang, fields: FIELDS, next: home });
   const { t, errors } = form;
   const [job, setJob] = useState(jobLine ?? "");
   const [cards, setCards] = useState(() => startCards(icebreakers));
@@ -63,7 +63,7 @@ export function IcebreakersStep({
           >
             {form.saving ? t("profile.saving") : t("profile.done")}
           </button>
-          <button type="button" disabled={form.saving} onClick={() => navigate(account)} className={linkClass}>
+          <button type="button" disabled={form.saving} onClick={() => navigate(home)} className={linkClass}>
             {t("profile.skip")}
           </button>
         </>

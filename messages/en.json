@@ -4,7 +4,22 @@
     "title": "Breakfast with new people in Odesa",
     "subtitle": "Small groups, shared interests, one café at the weekend.",
     "logoAlt": "Razom",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "joinTabTitle": "Join a breakfast",
+    "city": "Odesa · centre",
+    "hello": "Hi, {name}!",
+    "joinTitle": "Meet new people over breakfast",
+    "joinText": "Tap the button and we'll find you a group for the nearest weekend. Saturday or Sunday, 11:00.",
+    "join": "Join a breakfast",
+    "joining": "Finding a group…",
+    "joinAgain": "You can join once a week. Next time: from {date}.",
+    "joined": "You're in",
+    "place": "Café in the centre of Odesa",
+    "seeGroup": "See your group",
+    "howTitle": "How it works",
+    "how1": "We find you a group of 3 to 5 people",
+    "how2": "At least 3 people are needed, otherwise the breakfast is cancelled",
+    "how3": "Everyone pays for their own order at the café"
   },
   "signIn": {
     "tabTitle": "Sign in to Razom",
@@ -191,5 +206,25 @@
     "favorite_place": "E.g. Lanzheron early in the morning",
     "learn_this_year": "E.g. to paddle a SUP",
     "make_me_laugh": "E.g. you show me cat videos"
+  },
+  "menu": {
+    "label": "Menu",
+    "home": "Home",
+    "group": "Group",
+    "profile": "Profile",
+    "groupDisabled": "Join a breakfast to see your group"
+  },
+  "group": {
+    "tabTitle": "My group",
+    "titleSaturday": "Saturday breakfast",
+    "titleSunday": "Sunday breakfast",
+    "looking": "Looking for people",
+    "forming": "Your group is coming together",
+    "count": "{count, plural, one {# person in the group} other {# people in the group}}",
+    "needed": "{count} more needed",
+    "shared": "You all share: {interests}",
+    "members": "Your group",
+    "you": "You",
+    "alone": "You're the first! When someone joins, you'll see their profile here."
   }
 }

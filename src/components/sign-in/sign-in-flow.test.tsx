@@ -373,9 +373,9 @@ describe("AC-01-39: the answers of /verify", () => {
     return view;
   }
 
-  it("AC-01-39: 200 opens the account page and ignores accessToken", async () => {
+  it("AC-01-39: 200 opens /home and ignores accessToken", async () => {
     const { t } = await submit("en", { status: 200, body: { accessToken: TOKEN, isNewUser: false } });
-    expect(navigate).toHaveBeenCalledExactlyOnceWith("/en/account");
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/en/home");
     expect(fetchMock.calls.at(-1)).toMatchObject({
       path: "verify",
       body: { phone: PHONE, code: "9926" },
@@ -651,7 +651,7 @@ describe("AC-01-42: coming back to the page", () => {
     setRoutes({ verify: [{ status: 200, body: { accessToken: TOKEN } }] });
     await user.click(button(view.t.continue));
     await flush();
-    expect(navigate).toHaveBeenCalledWith("/en/account");
+    expect(navigate).toHaveBeenCalledWith("/en/home");
     expect(window.sessionStorage.getItem(STORAGE_KEY)).toBeNull();
     expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(TOKEN);
   });
@@ -673,7 +673,7 @@ describe("AC-01-43: sessionStorage cannot be used", () => {
       await user.type(field(t.codeLabel), "9926");
       await user.click(button(t.continue));
       await flush();
-      expect(navigate).toHaveBeenCalledWith("/en/account");
+      expect(navigate).toHaveBeenCalledWith("/en/home");
     } finally {
       Object.defineProperty(window, "sessionStorage", { configurable: true, value: original });
     }
@@ -851,7 +851,7 @@ describe("AC-01-49: language, address and logs", () => {
     await user.click(button(t.continue));
     await flush();
     expect(window.location.href).toBe(before);
-    expect(navigate).toHaveBeenCalledWith("/en/account");
+    expect(navigate).toHaveBeenCalledWith("/en/home");
     const logged = JSON.stringify(spies.flatMap((s) => s.mock.calls));
     for (const secret of ["0501234567", "380501234567", "9926", TOKEN]) {
       expect(logged).not.toContain(secret);
@@ -862,7 +862,7 @@ describe("AC-01-49: language, address and logs", () => {
 
 describe("AC-02-31: after a correct code", () => {
   for (const lang of ["uk", "en"] as const) {
-    for (const [isNewUser, page] of [[true, "profile/about"], [false, "account"]] as const) {
+    for (const [isNewUser, page] of [[true, "profile/about"], [false, "home"]] as const) {
       it(`AC-02-31: isNewUser ${isNewUser} opens /${lang}/${page}`, async () => {
         const { t } = await toCodeStep(lang);
         setRoutes({ verify: [{ status: 200, body: { accessToken: TOKEN, isNewUser } }] });

@@ -222,7 +222,7 @@ export function SignInFlow({ lang }: { lang: Locale }) {
       // The token is in a cookie that the page cannot read. Nothing is kept here.
       finished.current = true;
       clearSaved();
-      navigate(answer.isNewUser ? `/${lang}/profile/about` : `/${lang}/account`);
+      navigate(answer.isNewUser ? `/${lang}/profile/about` : `/${lang}/home`);
       return;
     }
     if (answer?.status === 400 && answer.code === "INVALID_CODE") {

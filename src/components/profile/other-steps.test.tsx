@@ -147,7 +147,7 @@ describe("step 3: icebreakers", () => {
     expect(screen.getByText("5 / 120")).toBeTruthy();
   });
 
-  it("AC-02-45: Done sends the job line and only the cards with an answer", async () => {
+  it("AC-02-45, AC-05-31: Done sends the job line and only the cards with an answer", async () => {
     const calls = fakeApi({ status: 200, body: {} });
     show();
     put(field(t.jobLabel), " Teacher ");
@@ -158,7 +158,7 @@ describe("step 3: icebreakers", () => {
     expect(calls.map((c) => c.body)).toEqual([
       { jobLine: "Teacher", icebreakers: [{ questionId: "ask_me", answer: "My trip" }] },
     ]);
-    expect(navigate).toHaveBeenCalledWith("/en/account");
+    expect(navigate).toHaveBeenCalledWith("/en/home");
   });
 
   it("AC-02-45: with everything empty Done sends null and []", async () => {
@@ -171,12 +171,12 @@ describe("step 3: icebreakers", () => {
     expect(calls[0].body).toEqual({ jobLine: null, icebreakers: [] });
   });
 
-  it("AC-02-45: Skip opens /account and sends nothing", async () => {
+  it("AC-02-45: AC-05-31: Skip opens /home and sends nothing", async () => {
     const calls = fakeApi({ status: 200 });
     show();
     put(field(t.jobLabel), "Teacher");
     await user.click(button(t.skip));
-    expect(navigate).toHaveBeenCalledExactlyOnceWith("/en/account");
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/en/home");
     expect(calls).toHaveLength(0);
   });
 
