@@ -1,14 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { photos, users } from "@/db/schema";
-import { authenticate, type SignedInUser } from "@/lib/auth";
-import { resolveDeps, requireDb, type AuthDeps, type Db } from "@/lib/auth/deps";
+import type { SignedInUser } from "@/lib/auth";
+import type { resolveDeps, AuthDeps, Db } from "@/lib/auth/deps";
+import { guarded } from "@/lib/auth/guarded";
 import {
   ApiError,
   failureResponse,
   jsonResponse,
-  requestLanguage,
 } from "@/lib/auth/http";
+import { shareBreakfast } from "@/lib/breakfast/members";
 import { getTranslator } from "@/i18n/messages";
 import type { Locale } from "@/i18n/config";
 import { findPhotoId, isProfileComplete, LOG_PROFILE_FAILED, photoUrl } from "./complete";
@@ -24,31 +25,6 @@ type Row = SignedInUser;
 const translator = (locale: Locale) => getTranslator(locale) as unknown as (key: string) => string;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The sign-in check first (401, 403, 503), then the handler. Failures log one fixed line. */
-async function guarded(
-  request: Request,
-  rawDeps: AuthDeps | undefined,
-  run: (ctx: { deps: ReturnType<typeof resolveDeps>; locale: Locale; user: Row; db: Db }) => Promise<Response>,
-): Promise<Response> {
-  const deps = resolveDeps(rawDeps);
-  const locale = requestLanguage(request);
-  const auth = await authenticate(request, deps);
-  if (!auth.ok) return failureResponse(new ApiError(auth.error), locale, deps.log);
-  try {
-    // The database is opened only when a handler uses it.
-    return await run({
-      deps,
-      locale,
-      user: auth.user,
-      get db() {
-        return requireDb(deps);
-      },
-    });
-  } catch (error) {
-    return failureResponse(error, locale, deps.log, LOG_PROFILE_FAILED);
-  }
-}
 
 function profileJson(user: Row, photoId: string | null, complete: boolean) {
   return {
@@ -99,7 +75,7 @@ async function announce(deps: ReturnType<typeof resolveDeps>, userId: string) {
 
 /** GET /api/v1/me (spec 02, section 4). */
 export function handleGetMe(request: Request, rawDeps?: AuthDeps): Promise<Response> {
-  return guarded(request, rawDeps, async ({ user, db }) => {
+  return guarded(request, rawDeps, LOG_PROFILE_FAILED, async ({ user, db }) => {
     const photoId = await findPhotoId(db, user.id);
     return jsonResponse(profileJson(user, photoId, isProfileComplete(user, photoId !== null)));
   });
@@ -107,7 +83,7 @@ export function handleGetMe(request: Request, rawDeps?: AuthDeps): Promise<Respo
 
 /** PATCH /api/v1/me (spec 02, section 4.1). */
 export function handleUpdateMe(request: Request, rawDeps?: AuthDeps): Promise<Response> {
-  return guarded(request, rawDeps, async ({ deps, locale, user: signedIn, db }) => {
+  return guarded(request, rawDeps, LOG_PROFILE_FAILED, async ({ deps, locale, user: signedIn, db }) => {
     let body: unknown;
     try {
       body = await request.json();
@@ -173,7 +149,7 @@ export function handleUpdateMe(request: Request, rawDeps?: AuthDeps): Promise<Re
 
 /** PUT /api/v1/me/photo (spec 02, section 5). */
 export function handleUploadPhoto(request: Request, rawDeps?: AuthDeps): Promise<Response> {
-  return guarded(request, rawDeps, async ({ deps, user: signedIn, db }) => {
+  return guarded(request, rawDeps, LOG_PROFILE_FAILED, async ({ deps, user: signedIn, db }) => {
     if (!/^multipart\/form-data\b/i.test(request.headers.get("content-type") ?? "")) {
       throw new ApiError("VALIDATION_ERROR");
     }
@@ -207,18 +183,15 @@ export function handleUploadPhoto(request: Request, rawDeps?: AuthDeps): Promise
 
 const notFound = (locale: Locale) => failureResponse(new ApiError("NOT_FOUND"), locale, () => {});
 
-/** GET /api/v1/photos/{id} (spec 02, section 6). */
+/** GET /api/v1/photos/{id} (spec 02, section 6; spec 05, section 5.3). */
 export function handleGetPhoto(request: Request, id: string, rawDeps?: AuthDeps): Promise<Response> {
-  return guarded(request, rawDeps, async ({ locale, user, db }) => {
+  return guarded(request, rawDeps, LOG_PROFILE_FAILED, async ({ locale, user, db }) => {
     if (!UUID.test(id)) return notFound(locale);
     const photoId = id.toLowerCase();
-    // Access is checked first, every time: only the owner can see it.
-    const [owned] = await db
-      .select({ id: photos.id })
-      .from(photos)
-      .where(and(eq(photos.id, photoId), eq(photos.userId, user.id)))
-      .limit(1);
-    if (!owned) return notFound(locale);
+    // Access is checked first, every time: the owner, and the members of the same breakfast (spec 05).
+    const [photo] = await db.select({ userId: photos.userId }).from(photos).where(eq(photos.id, photoId)).limit(1);
+    if (!photo) return notFound(locale);
+    if (photo.userId !== user.id && !(await shareBreakfast(db, user.id, photo.userId))) return notFound(locale);
 
     const headers = {
       "X-Content-Type-Options": "nosniff",
@@ -232,7 +205,7 @@ export function handleGetPhoto(request: Request, id: string, rawDeps?: AuthDeps)
     const [row] = await db
       .select({ data: photos.data })
       .from(photos)
-      .where(and(eq(photos.id, photoId), eq(photos.userId, user.id)))
+      .where(eq(photos.id, photoId))
       .limit(1);
     if (!row) return notFound(locale); // replaced in the meantime
     return new Response(new Uint8Array(row.data), {
@@ -244,7 +217,7 @@ export function handleGetPhoto(request: Request, id: string, rawDeps?: AuthDeps)
 
 /** GET /api/v1/interests (spec 02, section 7). */
 export function handleListInterests(request: Request, rawDeps?: AuthDeps): Promise<Response> {
-  return guarded(request, rawDeps, async ({ locale }) => {
+  return guarded(request, rawDeps, LOG_PROFILE_FAILED, async ({ locale }) => {
     const t = translator(locale);
     return jsonResponse(
       INTERESTS.map((i) => ({

@@ -19,7 +19,11 @@ export type ErrorCode =
   | "IMAGE_TOO_SMALL"
   | "FILE_TOO_LARGE"
   | "UNSUPPORTED_FORMAT"
-  | "NOT_FOUND";
+  | "NOT_FOUND"
+  | "PROFILE_INCOMPLETE"
+  | "ALREADY_JOINED"
+  | "WEEKLY_LIMIT_REACHED"
+  | "NOT_A_MEMBER";
 
 const STATUS: Record<ErrorCode, number> = {
   VALIDATION_ERROR: 400,
@@ -40,9 +44,18 @@ const STATUS: Record<ErrorCode, number> = {
   FILE_TOO_LARGE: 413,
   UNSUPPORTED_FORMAT: 415,
   NOT_FOUND: 404,
+  PROFILE_INCOMPLETE: 422,
+  ALREADY_JOINED: 409,
+  WEEKLY_LIMIT_REACHED: 409,
+  NOT_A_MEMBER: 403,
 };
 
-type Extra = { retryAfter?: number; attemptsLeft?: number; fields?: Record<string, string> };
+type Extra = {
+  retryAfter?: number;
+  attemptsLeft?: number;
+  fields?: Record<string, string>;
+  nextAvailableWeek?: string;
+};
 
 /** Thrown inside a handler to stop with this answer. */
 export class ApiError extends Error {

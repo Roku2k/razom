@@ -109,3 +109,44 @@ export const photos = pgTable("photos", {
   data: bytea("data").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Breakfasts (spec 05, section 7). Later specs add the venue and other columns. */
+export const breakfasts = pgTable(
+  "breakfasts",
+  {
+    id: uuid("id").primaryKey(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    status: text("status").notNull().default("forming"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "breakfasts_status_check",
+      sql`${t.status} in ('forming', 'scheduled', 'confirmed', 'in_progress', 'held', 'not_held', 'cancelled')`,
+    ),
+  ],
+);
+
+/** Who is in which breakfast (spec 05, section 7). The ID is the `memberId` of the API. */
+export const memberships = pgTable(
+  "memberships",
+  {
+    id: uuid("id").primaryKey(),
+    breakfastId: uuid("breakfast_id")
+      .notNull()
+      .references(() => breakfasts.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("joined"),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("memberships_breakfast_user_unique").on(t.breakfastId, t.userId),
+    index("memberships_user_idx").on(t.userId),
+    check(
+      "memberships_status_check",
+      sql`${t.status} in ('joined', 'confirmed', 'arrived', 'left', 'lost_spot', 'no_show')`,
+    ),
+  ],
+);

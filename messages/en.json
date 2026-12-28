@@ -71,7 +71,11 @@
     "IMAGE_TOO_SMALL": "The photo is too small. It needs at least 400 × 400 pixels.",
     "FILE_TOO_LARGE": "The photo is too large. Please choose another one.",
     "UNSUPPORTED_FORMAT": "We couldn't open this photo. Please choose a JPG, PNG or WebP.",
-    "NOT_FOUND": "Not found."
+    "NOT_FOUND": "Not found.",
+    "PROFILE_INCOMPLETE": "Please finish your profile first.",
+    "ALREADY_JOINED": "You have already joined a breakfast.",
+    "WEEKLY_LIMIT_REACHED": "You can join once a week. Please try again next week.",
+    "NOT_A_MEMBER": "You are not in this breakfast."
   },
   "codeEmail": {
     "subject": "Your Razom code: {code}",
