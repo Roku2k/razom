@@ -111,7 +111,7 @@ The fields are those of `Breakfast`, `BreakfastSummary` and `Member` in `openapi
 - Members never get another member's phone, email, birth date, gender or user ID (FR-02.5).
 - `confirmDeadline` is 12 hours before the start.
 - A cancelled breakfast can still be opened by its active members.
-- `venue` and `cancelReason` are always `null`. The specs of F-08 and F-07 replace this.
+- `venue` is always `null` until F-08. `cancelReason` is `null` unless the breakfast is cancelled (07-checks.md, section 6).
 
 ### 5.2 `GET /me/breakfasts`
 - `upcoming`: breakfasts where the user is an active member and that are not cancelled and not over. By 4.1 there
@@ -119,7 +119,7 @@ The fields are those of `Breakfast`, `BreakfastSummary` and `Member` in `openapi
 - `past`: all breakfasts of the user that are over, with any `myStatus`, also `left` and `lost_spot`, the latest start first. For
   those two the summary is all the user can see; `GET /breakfasts/{id}` gives 403.
 - A breakfast that the user left, or that was cancelled, is in neither list until it is over.
-- How a user learns that the breakfast was cancelled is decided in F-07.
+- How a user learns that the breakfast was cancelled: 07-checks.md, section 7.
 - `membersCount` counts the active members.
 
 ### 5.3 `GET /photos/{id}`

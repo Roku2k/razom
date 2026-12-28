@@ -7,7 +7,7 @@
 **Jira:** RAZ-7
 **Picture:** [specs/assets/06-confirm-leave.png](assets/06-confirm-leave.png). If the picture and the text differ, the text wins.
 
-07-checks.md, section 9, changes what happens from `confirmDeadline` on.
+07-checks.md changed what happens from the 24 h check on. The lines below are already adapted to it.
 
 ## 1. Goal
 A member can say "I'm coming", and a member whose plans change can leave before the others are sitting at the table
@@ -41,7 +41,7 @@ No body; anything sent is ignored. Checks, in this order:
 | 3 | The user is not an active member | 403 `NOT_A_MEMBER` |
 | 4 | The breakfast is cancelled | 409 `BREAKFAST_CANCELLED` |
 | 5 | The user's status is not `joined` | 409 `ALREADY_CONFIRMED`, also after the deadline, and also for `arrived` and `no_show` |
-| 6 | `confirmDeadline` has come | 409 `CONFIRM_CLOSED` |
+| 6 | `confirmDeadline` has come | 409 `CONFIRM_CLOSED`; the member is `lost_spot` by then, and gets this answer instead of the one in row 3 (07-checks.md, section 6) |
 | 7 | All good | 200 with the `Breakfast`, now with `myStatus` `confirmed` |
 
 The user becomes `confirmed`, and `confirmed_at` is saved. A user can confirm in a group of any size, also alone.
@@ -64,7 +64,7 @@ fields are ignored. Checks, in this order:
   the breakfast was cancelled afterwards (`_core.md`).
 - `noShowRecorded` is true for a late leave. `status` is always `active` and `pausedUntil` always `null` until F-04 adds
   the pauses.
-- A user who has not confirmed leaves free of charge at any time before the start.
+- A user who has not confirmed leaves free of charge until `confirmDeadline`; after that the spot is gone (07-checks.md, section 3).
 - The spot is free at once. Whether somebody new can take it is decided by 05-join.md, section 4.3. The week stays used
   (05-join.md, section 4.2).
 - A second leave gets 403 `NOT_A_MEMBER`, because the user is no longer an active member.
@@ -90,7 +90,6 @@ Two things are new.
 | My status and the time | Title | Text | Button |
 |---|---|---|---|
 | `joined`, before `confirmDeadline` | `group.confirmBy` with the weekday and time of `confirmDeadline` | `group.confirmWhy` | `group.confirm` |
-| `joined`, from `confirmDeadline` on | `group.confirmClosed` | `group.confirmClosedText` | – |
 | `confirmed`, leaving is still free | `group.confirmed` | `group.leaveFreeUntil` with the weekday and time until when it is free | – |
 | `confirmed`, no longer free, before the start | `group.confirmed` | `group.leaveIsNoShow` | – |
 | `confirmed` from the start on, or `arrived` | `group.confirmed` | – | – |
@@ -161,7 +160,7 @@ The date in `leave.week` after 200 is the one the page already had. After 200 th
   Sunday 00:00 (October), and "free until" is Saturday 10:00 and Saturday 12:00.
 - No new colors.
 - `leave.noShow` says "less than 24 hours", also in the one second when it is exactly 24. Accepted.
-- `group.confirmWhy` and `group.confirmClosedText` promise what F-07 will do. Accepted, because the app is not open to the public before that.
+- `group.confirmWhy` says what the 12 h check of 07-checks.md does.
 
 ## 9. Texts
 | Key | Ukrainian | English |
@@ -170,8 +169,6 @@ The date in `leave.week` after 200 is the one the page already had. After 200 th
 | `group.confirmWhy` | Без підтвердження місце звільниться за 12 годин до сніданку. | Unconfirmed spots are released 12 hours before the breakfast. |
 | `group.confirm` | Підтверджую, що прийду | Confirm I'm coming |
 | `group.confirming` | Підтверджуємо… | Confirming… |
-| `group.confirmClosed` | Час на підтвердження минув | The time to confirm has passed |
-| `group.confirmClosedText` | Місця без підтвердження звільняються за 12 годин до сніданку. | Unconfirmed spots are released 12 hours before the breakfast. |
 | `group.confirmed` | Ви підтвердили участь | You confirmed |
 | `group.leaveFreeUntil` | `Плани змінилися? Вийдіть до {day, select, fri {пʼятниці} sat {суботи} other {неділі}}, {time}. Пізніше це вважатиметься неявкою.` (ICU select) | `Plans changed? Leave before {day, select, fri {Friday} sat {Saturday} other {Sunday}}, {time}. After that it counts as a no-show.` (ICU select) |
 | `group.leaveIsNoShow` | Якщо ви вийдете зараз, це вважатиметься неявкою. | If you leave now, it counts as a no-show. |
@@ -214,7 +211,7 @@ Server:
 
   | My status | Time | `acceptNoShow` | Answer |
   |---|---|---|---|
-  | `joined` | Monday; Friday 11:00:00; Friday 23:30 | no | 200, `noShowRecorded` false |
+  | `joined` | Monday; Friday 11:00:00; Friday 22:59:59 | no | 200, `noShowRecorded` false |
   | `confirmed` | Friday 10:59:59 | no | 200, `noShowRecorded` false |
   | `confirmed` | Friday 11:00:00 | no | 409 `NO_SHOW_WARNING`, nothing saved |
   | `confirmed` | Friday 11:00:00; Saturday 10:59:59 | `true` | 200, `noShowRecorded` true, `confirmed_at` kept |
@@ -245,7 +242,7 @@ Pages (each in `uk` and `en`):
 - AC-06-15 (test): `/home` shows the line of section 6 for each row of the first table in section 5.
 - AC-06-16 (test): `/group/leave`: signed out, unfinished profile, no database, no upcoming breakfast, started and `arrived` go where section 7
   says. The tab title is right in each case that shows a page.
-- AC-06-17 (test): The leave page shows `leave.free` for `joined` at any time and for `confirmed` on Friday 10:59:59, and `leave.noShow` for `confirmed`
+- AC-06-17 (test): The leave page shows `leave.free` for `joined` until `confirmDeadline` and for `confirmed` on Friday 10:59:59, and `leave.noShow` for `confirmed`
   on Friday 11:00:00. `leave.week` has `11 січня` and `11 January`.
 - AC-06-18 (test): In a group of 5, what the server sends for `/group/leave` contains no name, photo address, member ID or number of members of the group.
 - AC-06-19 (test): The leave button, tapped twice, sends one `POST`, with `{}` while `leave.free` is shown and with `{"acceptNoShow":true}` while the
@@ -274,7 +271,7 @@ Pages (each in `uk` and `en`):
 - EC-06-7: A member leaves late, and the breakfast is cancelled at the 12 h check → the person was told "no-show", but F-04 does not count it. No test here.
 - EC-06-8: The code holder leaves → 03-check-in-code.md chooses another one; there is no code yet. No test.
 - EC-06-9: A user confirms and wants to take it back without leaving → not possible; leaving is the way. No test.
-- EC-06-10: A member did not confirm in time → until F-07 is built, the member stays in the group and sees `group.confirmClosed`. F-07 takes the spot away at the 12 h check.
+- EC-06-10: A member did not confirm in time → the member loses the spot at the 12 h check and sees `home.lostSpot` (07-checks.md, section 7).
 - EC-06-11: Without JavaScript the buttons do nothing. Accepted, as for **Join**. No test.
 
 ## 12. States
