@@ -300,13 +300,30 @@ describe("the API", () => {
     expect(await statuses(id)).toContain("lost_spot");
   });
 
-  it("AC-07-15: after a cancellation joining works at once, with and without a breakfast on Sunday", async () => {
-    const { people } = await group(["f joined", "m joined"]);
+  it("AC-07-15: joining at the moment of the cancellation gives the open breakfast on Sunday", async () => {
+    const saturday = await group(["f joined", "m joined"]);
     const sunday = await group(["m joined"], SUNDAY);
-    clockAt("2027-01-08T12:00:00+02:00");
-    expect(await json(await join(deps, people[0].token))).toMatchObject({ id: sunday.id });
-    await test.db.update(breakfasts).set({ status: "scheduled" }).where(eq(breakfasts.id, sunday.id));
-    expect(await json(await join(deps, people[1].token))).toMatchObject({ startsAt: "2027-01-16T09:00:00Z", status: "forming" });
+    clockAt(CHECK_24);
+    expect(await json(await join(deps, saturday.people[0].token))).toMatchObject({ id: sunday.id, startsAt: SUNDAY });
+    expect(await state(saturday.id)).toEqual(["cancelled", "NOT_ENOUGH_JOINED"]);
+  });
+
+  it("AC-07-15: without an open breakfast joining at that moment makes a new one", async () => {
+    const saturday = await group(["f joined", "m joined"]);
+    clockAt(CHECK_24);
+    const joined = await json(await join(deps, saturday.people[0].token));
+    // Sunday is exactly 48 hours away, so it is the first slot for a new breakfast (05-join.md, section 4.3).
+    expect(joined).toMatchObject({ startsAt: SUNDAY, status: "forming" });
+    expect(joined.id).not.toBe(saturday.id);
+    expect(await statuses(joined.id)).toEqual(["joined"]);
+  });
+
+  it("EC-07-8: after a cancellation on Friday 23:00 a member still gets the breakfast on Sunday", async () => {
+    const saturday = await group(["f confirmed", "m joined", "m joined"]);
+    const sunday = await group(["m joined"], SUNDAY);
+    clockAt(CHECK_12);
+    expect(await json(await join(deps, saturday.people[0].token))).toMatchObject({ id: sunday.id, startsAt: SUNDAY });
+    expect(await state(saturday.id)).toEqual(["cancelled", "NOT_ENOUGH_CONFIRMED"]);
   });
 
   it("AC-07-15: who lost the spot waits until the next week", async () => {

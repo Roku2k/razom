@@ -202,6 +202,17 @@ describe("the offer", () => {
     });
   }
 
+  it("EC-07-8: after a cancellation on Friday 23:00 the breakfast on Sunday is offered", async () => {
+    await breakfast(test, SUNDAY, [await person(test, "male")]);
+    const id = await breakfast(test, SATURDAY, [me]);
+    await add(id, ["male", "confirmed"], ["male", "joined"]);
+    clockAt("2027-01-08T23:00:00+02:00");
+    await open(HomeGate);
+    expect(notice()?.[0]).toBe(messages.uk.home.cancelled);
+    const card = screen.getByRole("heading", { level: 2, name: messages.uk.home.offer }).closest("section")!;
+    expect(card.textContent).toContain(sunday.uk);
+  });
+
   it("AC-07-18: no offer without a cancellation", async () => {
     await breakfast(test, SUNDAY, [await person(test)]);
     await open(HomeGate);
