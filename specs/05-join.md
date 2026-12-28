@@ -26,7 +26,8 @@ each other. This spec is the server part. The screens (FR-05.8, FR-05.9) get the
 - **Over:** the breakfast window has closed (30 minutes after the start).
 - "24 hours before" and "48 hours before" are real hours, also on the weekends when the clocks change.
 
-All times come from the same clock that tests can set.
+All times come from the same clock that tests can set, also the saved `created_at` and `joined_at`. "Over" depends
+only on the time, never on the status.
 
 ## 4. `POST /breakfasts/join`
 No body; anything sent is ignored.
@@ -103,7 +104,7 @@ The fields are those of `Breakfast`, `BreakfastSummary` and `Member` in `openapi
 | 3 | The user is not an active member | 403 `NOT_A_MEMBER` |
 | 4 | All good | 200 with the `Breakfast` |
 
-- `members` are the active members, the user included, in the order they joined.
+- `members` are the active members, the user included, in the order they joined (`joined_at`, then `id`).
 - `memberId` is the ID of the membership, never the user's ID.
 - `age` is the age today, as in spec 02.
 - `photoUrl` is the address of the member's photo; section 5.3 lets the group open it.
@@ -115,9 +116,10 @@ The fields are those of `Breakfast`, `BreakfastSummary` and `Member` in `openapi
 ### 5.2 `GET /me/breakfasts`
 - `upcoming`: breakfasts where the user is an active member and that are not cancelled and not over. By 4.1 there
   is at most one.
-- `past`: all breakfasts of the user that are over, with any `myStatus`, also `left` and `lost_spot`, newest first. For
+- `past`: all breakfasts of the user that are over, with any `myStatus`, also `left` and `lost_spot`, the latest start first. For
   those two the summary is all the user can see; `GET /breakfasts/{id}` gives 403.
 - A breakfast that the user left, or that was cancelled, is in neither list until it is over.
+- How a user learns that the breakfast was cancelled is decided in F-07.
 - `membersCount` counts the active members.
 
 ### 5.3 `GET /photos/{id}`
@@ -168,7 +170,8 @@ Table `memberships`:
 ## 9. Acceptance criteria
 Automated with PGlite and all migrations, as in spec 01. Unless a criterion says otherwise, the clock
 is Monday 4 January 2027, 12:00 in Kyiv, and the profiles are complete. "Creates" means that a new
-breakfast appears with this user as its only member.
+breakfast appears with this user as its only member. States that nothing can produce yet, such as `lost_spot`, and equal
+times are inserted directly into the tables.
 
 Joining:
 - AC-05-1 (test): `POST /breakfasts/join`, `GET /breakfasts/{id}` and `GET /me/breakfasts` give 401 without a session, 403 for a removed account and 503 without
@@ -221,10 +224,11 @@ Choosing:
 
 Saving:
 - AC-05-17 (test): 6 women and then 6 men join: the breakfasts have 5, 5 and 2 members, and never more than
-  3 of one gender. The same with `Promise.all`.
+  3 of one gender. With `Promise.all`, all 12 have exactly one membership, and no breakfast has more than 5
+  members or more than 3 of one gender.
 - AC-05-17b (test): The same user joining twice with `Promise.all` gets one 201 and one 409, and has one
   membership.
-- AC-05-17c (test): The first statement in the transaction of a join takes one fixed database lock
+- AC-05-17c (test): Joins run one after another: the first statement in the transaction of a join takes one fixed database lock
   (`pg_advisory_xact_lock`), before anything is read. PGlite has one connection and cannot show two joins that
   really run in parallel, so this test proves the lock.
 - AC-05-18 (test): `joined` is recorded once per join, with the user's and the breakfast's ID, and not for
@@ -244,23 +248,24 @@ Reading:
   `If-None-Match`. An outsider gets 404.
 - AC-05-24 (test): Each error of section 8 has exactly the text of the table: the Ukrainian one with
   `Accept-Language: uk` and without the header, the English one with `en`.
-- AC-05-25 (manual): After the merge, Neon shows the two empty tables, and signing in on dev and the
-  finished profile of `woman1@razom.test` still work.
+- AC-05-24b (test): A breakfast that everybody left stays, with 0 members, and the next suitable user joins it. When an
+  account is deleted from the database, its membership disappears and the spot is free.
+- AC-05-25 (manual): After the merge, Neon shows the two empty tables, and `woman1@razom.test` can sign in
+  on dev and sees the finished profile.
 
 ## 10. Edge cases
-- EC-05-1: Everybody left a breakfast → it stays, with 0 members, and the next suitable user joins it. Covered by a
-  test.
+- EC-05-1: Everybody left a breakfast → it stays, with 0 members, and the next suitable user joins it (AC-05-24b).
 - EC-05-2: A new group is full or full for one gender while the weekend is still open → a second breakfast at the
   same slot (AC-05-11).
 - EC-05-3: A group could end up with men only → it can form, and the 12 h check cancels it (F-07).
 - EC-05-4: A user joins on a day when only groups with 1 or 2 members are left before the 24 h check → they can still join; the
   24 h check decides (F-07).
-- EC-05-5: An account is deleted by hand in the database → its memberships disappear, and the spot is free.
-  Covered by a test.
+- EC-05-5: An account is deleted by hand in the database → its memberships disappear, and the spot is free
+  (AC-05-24b).
 - EC-05-6: A user changes the photo or the interests after joining → the group sees the new ones. The user stays in the
   breakfast.
-- EC-05-7: A user changes the gender after joining → nothing moves, even if the group then has 4 of one gender. The
-  next joins count the new gender. Accepted for the MVP.
+- EC-05-7: A user wants to change the gender after joining → not possible, it is locked after the first save
+  (spec 02). If support corrects it by hand, nobody is moved.
 - EC-05-8: A user turns 46 → can still join (FR-02.2).
 - EC-05-9: Until F-07 and F-03 exist, nothing changes the status, so every breakfast stays `forming`, also after it is
   over. Joining and the lists go by the time, so they still work. The app is not open to the public before that.

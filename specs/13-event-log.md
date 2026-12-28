@@ -132,8 +132,8 @@ If an admin voids no-shows (FR-12.3), O4 will need one more event. The admin spe
   shows `{"database":"ok"}`.
 
 ## 8. Edge cases
-- EC-13-1: A user leaves and joins the same breakfast again → two `joined` events. Correct: the
-  calculations count different pairs. Covered by section 6, no test.
+- EC-13-1: A user leaves a breakfast → the user cannot join the same one again (spec 05), so a user and
+  a breakfast have at most one `joined` event.
 - EC-13-2: The answer comes after 2 seconds but the row was saved → the log says
   `Event not saved` although it was. Accepted; this is why the table says "not known".
 - EC-13-3: The same scheduled check runs twice → `logEvent` saves what it is given. The feature
