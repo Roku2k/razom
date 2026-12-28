@@ -110,7 +110,7 @@ Vercel itself refuses requests above 4.5 MB with 413 and its own body. The scree
 
 ## 6. `GET /photos/{id}`
 - The owner gets 200 with the JPEG. Everyone else gets 404 `NOT_FOUND`, the same as for an unknown
-  ID or a text that is not an ID. The matching spec will add members of the same breakfast.
+  ID or a text that is not an ID. Spec 05 (section 5.3) adds the members of the same breakfast.
 - Headers: `Content-Type: image/jpeg`, `X-Content-Type-Options: nosniff`,
   `Cache-Control: private, no-cache` and `ETag: "<id>"`. If `If-None-Match` is exactly this ETag, also
   with `W/` in front → 304 without a body. Anything else → 200. Access is checked first, every time.
