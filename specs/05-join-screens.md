@@ -74,8 +74,8 @@ From top to bottom:
 ### 5.1 Join card
 Dark card with `home.joinTitle`, `home.joinText` and the yellow button `home.join`.
 
-**Weekly limit:** if the limit of 05-join.md, section 4.2, is reached when the page opens, the button is grey and cannot
-be pressed, and `home.joinAgain` with the date stands under it. The server decides this with the same code as check 4 of
+**Weekly limit:** if the limit of 05-join.md, section 4.2, is reached when the page opens, the button is grey, has `aria-disabled="true"`
+and sends nothing when tapped, and `home.joinAgain` with the date stands under it. The server decides this with the same code as check 4 of
 `POST /breakfasts/join`, so the page and the API never disagree. A new load of the page from that Monday on shows
 the yellow button again.
 
@@ -90,13 +90,15 @@ The button sends `POST /breakfasts/join` with `Accept-Language` equal to the pag
 | 401, 403 | `/<lang>/sign-up` opens |
 | anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` above the button; the button works again |
 
-The date in `home.joinAgain` is the Monday of the week of `nextAvailableWeek`, five days before that Saturday: for
+The date in `home.joinAgain` is the Monday of the week of `nextAvailableWeek`, five days before that Saturday, as day and long
+month without a weekday and a year: for
 `2027-01-16` it is `11 січня` or `11 January`.
 
 ### 5.2 Joined card
 `home.joined`, the day and time (section 7), `home.place`, the photos of the members, `group.count`, and the button
 `home.seeGroup` → `/<lang>/group`. The photos have an empty `alt`, because the group page has the names.
-Free spots are empty dashed circles.
+The photos follow the same rule as
+the spots in section 6: at least three circles, the free ones dashed, and more only when more people join.
 
 ## 6. `/<lang>/group`
 From top to bottom:
@@ -104,8 +106,10 @@ From top to bottom:
 2. A dark card:
    - `group.looking` with fewer than 3 members, `group.forming` with 3 or more;
    - the day and time, and `home.place`;
-   - five spots: one filled with an icon for each member, the others dashed. They are only decoration and hold no photos;
-   - `group.count`; with fewer than 3 members also `group.needed`.
+   - the spots: at least three, and one more only when a fourth and a fifth member join. Each member's photo fills one, in the
+     order of the API with an empty `alt`; with fewer than 3 members the rest are dashed. They stay in
+     one row, also with 5 members on a screen 360 px wide;
+   - `group.count`; with fewer than 3 members also `group.needed` on its own line, with the number 3 minus the members.
 3. `group.shared` with the interests that **all** members have, in the order of 02-profile.md, section 7. They are
    joined with `Intl.ListFormat` (type `conjunction`) for `uk` and `en-GB`: `Кава і Книги`, `Coffee and Books`. Not
    shown with one member or without such an interest.
@@ -126,8 +130,8 @@ group of 3 or more. The people see each other straight after joining (FR-05.8). 
   `Субота, 9 січня, 11:00` and `Saturday 9 January, 11:00`.
 - Names, job lines and answers are shown as text, never as HTML, and long words wrap.
 - No name, photo address or other personal data in the page address or in `console`.
-- Errors have `role="alert"`. `home.joinAgain` is not an error: it is linked to the button with `aria-describedby`, and after
-  a tap it has `role="status"`. Everything fits on a screen 360 px wide without scrolling sideways.
+- Errors have `role="alert"`. `home.joinAgain` is not an error: it is linked to the button with `aria-describedby`, and when
+  it appears after a 409 answer, it has `role="status"`. Everything fits on a screen 360 px wide without scrolling sideways.
 - New colors in `globals.css`: `--on-ink-muted` `#C9CED8` (second text on dark cards, whose
   background is `--ink`) and `--success` `#1F7A4D` (`home.joined`, on `--surface-sunken`).
 
@@ -159,7 +163,7 @@ group of 3 or more. The people see each other straight after joining (FR-05.8). 
 | `group.titleSunday` | Сніданок у неділю | Sunday breakfast |
 | `group.looking` | Шукаємо людей | Looking for people |
 | `group.forming` | Група збирається | Your group is coming together |
-| `group.count` | У групі {count} з 5 | {count} of 5 joined |
+| `group.count` | `{count, plural, one {У групі # людина} few {У групі # людини} other {У групі # людей}}` (ICU plural) | `{count, plural, one {# person in the group} other {# people in the group}}` (ICU plural) |
 | `group.needed` | `{count, plural, one {Потрібна ще # людина} few {Потрібно ще # людини} other {Потрібно ще # людей}}` (ICU plural) | {count} more needed |
 | `group.shared` | Спільне для всіх: {interests} | You all share: {interests} |
 | `group.members` | Ваша група | Your group |
@@ -191,6 +195,9 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
   is `arrived`, from Saturday 9 January 11:30. With a cancelled breakfast the button works.
 - AC-05-37 (test): `/group` with 1, 2, 3 and 5 members: 1 and 2 show `group.looking` with "Потрібно ще 2 людини" and
   "Потрібна ще 1 людина"; 3 and 5 show `group.forming` without `group.needed`. `group.alone` is shown only with 1.
+  `group.count` is "У групі 1 людина", "У групі 2 людини", "У групі 3 людини" and "У групі 5 людей".
+- AC-05-37b (test): On `/group` and on the joined card of `/home`, 1, 2, 3, 4 and 5 members show 1, 2, 3, 4 and 5 photos and 2, 1, 0, 0 and
+  0 dashed spots.
 - AC-05-38 (test): Each member card shows the values of section 6, without the job line and icebreakers if there are none. The user's
   own card shows `group.you`. The order is that of the API.
 - AC-05-39 (test): `group.shared` shows only interests of all members: with `coffee, books, yoga`, `books, coffee, art` and
