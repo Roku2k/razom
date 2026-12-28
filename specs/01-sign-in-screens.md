@@ -54,7 +54,7 @@ The browser keeps the token in a cookie that page scripts cannot read. This chan
   returning people (05-join-screens.md, section 3.1).
 - **Sign out** calls `/logout`; while it runs, the button cannot be pressed. With 204 or 401 it opens `/<lang>`. Otherwise it shows
   `errors.SERVICE_UNAVAILABLE` above the button.
-- `/sign-up` and `/account` use the page frame of spec 14. Only `/account` has the language switch
+- `/sign-up` and `/account` use the page frame of spec 14. Only `/account` has the language switch, also in the 503 case
   (14-languages.md, section 3.2). Both have their own tab title:
   `signIn.tabTitle` and `account.tabTitle`, also in the 503 case.
 
@@ -131,7 +131,7 @@ The address in the browser stays the same for all steps. The look is in the pict
 
 | Answer of `/verify` | What the person sees |
 |---|---|
-| 200 | the page of section 4: step 1 of the profile for a new person, otherwise the account page |
+| 200 | the page of section 4: step 1 of the profile for a new person, otherwise `/<lang>/home` |
 | 400 `INVALID_CODE` | `signIn.wrongCode` with `attemptsLeft`, red boxes. The digits stay, all selected, with the focus in the field. The first change removes the error and the red color: a typed or pasted digit replaces them all, Backspace deletes them all. Tapping the boxes changes nothing |
 | 410 `CODE_EXPIRED`, 429 `TOO_MANY_ATTEMPTS`, 403 `ACCOUNT_REMOVED` | the error's text. The field is emptied, and the field and **Continue** cannot be used until a new code is sent |
 | anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE`. The digits stay, and the person can press **Continue** again |
@@ -269,7 +269,7 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
   one wrong in the other. Accepted.
 - EC-01-11: The person presses the browser's own back button at the code step → it leaves the page;
   coming back continues at the code step (5.3). No extra test.
-- EC-01-12: Cookies are blocked → after a correct code the account page sends the person back to
+- EC-01-12: Cookies are blocked → after a correct code `/<lang>/home` sends the person back to
   the first step. Accepted.
 - EC-01-13: The app closes while `/verify` runs → the code may be used up, and the person sees
   `CODE_EXPIRED` and asks for a new one. Accepted.
@@ -291,7 +291,7 @@ development dependencies), a fake `fetch` and a fake clock. Other test files sta
 |---|---|
 | Phone | email (link or card), code (200 or a code still waiting), home (back) |
 | Email | phone (link), code (200 or a code still waiting), home (back) |
-| Code | phone or email (back or link), step 1 of the profile or the account page (200) |
+| Code | phone or email (back or link), step 1 of the profile or `/<lang>/home` (200) |
 
 ## 11. Out of scope
 - Profile screens (02-profile-screens.md) and the signed-in home page.
