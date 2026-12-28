@@ -77,7 +77,8 @@ fields are ignored. Checks, in this order:
 
 ### 4.4 Data
 One new migration adds two columns to `memberships`: `confirmed_at` and `left_at`, both `timestamptz`, empty by default.
-No row can be `left` or `confirmed` before this spec is live, so nothing is filled in.
+The app cannot make a row `left` or `confirmed` before this spec is live, so nothing is filled in. A row that somebody set by hand keeps
+the two columns empty and is never a late leave.
 
 ## 5. `/<lang>/group`
 Two things are new.
@@ -102,15 +103,14 @@ The button sends `POST /breakfasts/{id}/confirm` with `Accept-Language` equal to
 
 | Answer | What the person sees |
 |---|---|
-| 200, or 409 `ALREADY_CONFIRMED` | the box for `confirmed`, without a new page load |
-| 409 `CONFIRM_CLOSED` | the box for "from `confirmDeadline` on", without a new page load |
+| 200, 409 `ALREADY_CONFIRMED`, 409 `CONFIRM_CLOSED` | `/<lang>/group` opens again, and the server shows the row that is right now |
 | 404, 403 `NOT_A_MEMBER`, 409 `BREAKFAST_CANCELLED` | `/<lang>/home` opens |
 | 401, 403 `ACCOUNT_REMOVED` | `/<lang>/sign-up` opens |
 | anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` above the button; the button works again |
 
-Everything the box needs for the state after the tap comes with the page, decided at the time the page was made. The box does not
-change by itself when a deadline passes while the page is open. The new title has
-`role="status"` when it appears after a tap.
+Until the next page opens, the button keeps showing `group.confirming` and cannot be tapped. The server therefore always decides which
+row is shown, also when a deadline passed while the page was open, and also for a user who is already `arrived`. When the breakfast is over (`no_show`),
+`/group` sends to `/home` (05-join-screens.md, section 3). The box does not change by itself while the page is open.
 
 ## 6. `/<lang>/home`
 The joined card gets one line between `home.place` and the photos: the title of the status box of section 5 for the same
@@ -250,13 +250,14 @@ Pages (each in `uk` and `en`):
   warning is shown.
 - AC-06-20 (test, one case per row): The answers of the table in section 7 show what it says. After `NO_SHOW_WARNING` the next tap sends
   `{"acceptNoShow":true}`. With no answer there is no error after 19.999 seconds and there is one after 20.
-- AC-06-21 (test): `/group/leave` is loaded again when the browser brings it back from its memory, and **Group** is marked in the menu.
-- AC-06-22 (manual, by the developer): With `next build` and `next start`, the answers for `/group/leave` are `no-store`.
-- AC-06-23 (manual, by the developer): At 360 and 390 px, in both languages, on `/home`, `/group` and `/group/leave`: the elements are in the order of
-  this spec, `group.confirmed` is `--success`, `leave.noShow` is `--danger`, nothing is wider than the
-  screen, the menu covers nothing at the end, and everything to tap is at least 44 px high.
-- AC-06-24 (manual): On dev, Valerii confirms as one test user and sees it on Home and Group. As another one he leaves, sees the date
-  from which that user can join again, and the first user no longer sees the other.
+- AC-06-21 (test): On `/group/leave`, `pageshow` with `persisted` true reloads once, with false not at all; **Group** has `aria-current="page"` in the menu.
+- AC-06-22 (manual, by the developer): With `next build` and `next start`, `GET /uk/group/leave` with the cookie of a member answers with a
+  `Cache-Control` header that contains `no-store`.
+- AC-06-23 (manual, by the developer, measured in a browser): At 360 and 390 px, in both languages, on `/home`, `/group`, `/group/leave` and after leaving: the
+  elements are in the order of this spec; the color of `group.confirmed` is `--success` and of `leave.noShow` `--danger`; the page is not wider than the
+  screen; scrolled to the end, the last element ends above the menu; every link, button and menu item is at least 44 px high.
+- AC-06-24 (manual, by Valerii on dev): Two test users A and B are in the same group. A confirms and sees `group.confirmed` on `/home` and `/group`.
+  B leaves, sees the date from which B can join again, and has the grey button on `/home`. When A loads `/group` again, B is not in it.
 
 ## 11. Edge cases
 - EC-06-1: The leave page is opened on Friday 10:59 and the button tapped at 11:01 → `NO_SHOW_WARNING`: the warning appears, and only a second tap
@@ -264,7 +265,8 @@ Pages (each in `uk` and `en`):
 - EC-06-2: No answer in 20 seconds, but the server saved it → the next tap gives `ALREADY_CONFIRMED`, shown as confirmed (AC-06-14), or
   `NOT_A_MEMBER`, which opens `/home` with the grey button and the date (AC-06-20).
 - EC-06-3: Confirmed or left in another tab → the same as EC-06-2.
-- EC-06-4: The page stays open past a deadline → the server decides, and the tables say what appears (AC-06-14, AC-06-20).
+- EC-06-4: The page stays open past a deadline → the server decides, and the tables say what appears (AC-06-14, AC-06-20). Confirming on Friday 11:05 on a
+  page from 10:59 therefore shows `group.leaveIsNoShow`, not the free time that has passed (AC-06-12).
 - EC-06-5: The last member leaves → the breakfast stays with 0 members (EC-05-1).
 - EC-06-6: Members leave after the 12 h check and fewer than 3 confirmed ones are left → the breakfast is not cancelled (FR-07.5, 03-check-in-code.md). No test.
 - EC-06-7: A member leaves late, and the breakfast is cancelled at the 12 h check → the person was told "no-show", but F-04 does not count it. No test here.
@@ -281,7 +283,8 @@ Pages (each in `uk` and `en`):
 | `confirmed` | `left` | leaves before the start; a late leave is a no-show | the same, with `leave.doneNoShow` |
 
 ## 13. Out of scope
-- The 24 h and 12 h checks, taking away unconfirmed spots (FR-06.2) and what people see after a cancellation: F-07, the next spec.
+- The 24 h and 12 h checks, taking away unconfirmed spots (FR-06.2) and what people see after a cancellation: F-07, the next spec. Those checks must take the
+  same lock as 4.3.
 - Pauses and warnings after a no-show, and counting them (F-04). Until then the pages say "no-show" without a consequence.
 - The safety button, reports and the question why somebody leaves (F-11). The prototype has them in one panel with leaving.
   Valerii decided on 28 December 2026 to leave the question out for now.
