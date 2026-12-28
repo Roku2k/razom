@@ -7,9 +7,11 @@ import type { SignedInUser } from "@/lib/auth/session";
 import { photoUrl } from "@/lib/profile/complete";
 import { ageOn, kyivDate, parseDate } from "@/lib/profile/fields";
 import { ACTIVE, isActive } from "./members";
-import { HOUR, isOver, nextSaturday, saturdayOfWeek } from "./time";
+import { CONFIRM_CLOSES, isOver, nextSaturday, saturdayOfWeek } from "./time";
 
 /** Reading breakfasts, the same for the API and the pages (spec 05, sections 4.1, 4.2 and 5). */
+
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Reader = Pick<Db, "select">;
 
@@ -73,7 +75,7 @@ export async function readBreakfast(db: Reader, id: string, user: SignedInUser) 
   return {
     id: breakfast.id,
     startsAt: iso(breakfast.startsAt),
-    confirmDeadline: iso(new Date(breakfast.startsAt.getTime() - 12 * HOUR)),
+    confirmDeadline: iso(new Date(breakfast.startsAt.getTime() - CONFIRM_CLOSES)),
     status: breakfast.status,
     // The specs of F-07 and F-08 replace these two.
     cancelReason: null,

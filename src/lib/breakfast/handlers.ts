@@ -1,22 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray } from "drizzle-orm";
 import { breakfasts, memberships, users } from "@/db/schema";
 import { now } from "@/lib/auth/clock";
-import type { AuthDeps, Db } from "@/lib/auth/deps";
+import type { AuthDeps } from "@/lib/auth/deps";
 import { guarded } from "@/lib/auth/guarded";
 import { ApiError, jsonResponse } from "@/lib/auth/http";
 import { profileComplete } from "@/lib/profile/complete";
 import { chooseBreakfast, type OpenBreakfast } from "./choose";
+import { takeLock, type Tx } from "./lock";
 import { ACTIVE } from "./members";
-import { iso, isUpcoming, LOG_BREAKFAST_FAILED, readBreakfast, readMine, weeklyLimit } from "./read";
+import { iso, isUpcoming, LOG_BREAKFAST_FAILED, readBreakfast, readMine, UUID, weeklyLimit } from "./read";
 import { isOver, JOIN_CLOSES } from "./time";
-
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-
-/** Any fixed number: every join takes this one lock, so joins run one after another. */
-const JOIN_LOCK = 505;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Checks 3 and 4 of section 4.1. */
 async function checkMayJoin(tx: Tx, userId: string, at: Date): Promise<void> {
@@ -60,8 +54,7 @@ export function handleJoin(request: Request, rawDeps?: AuthDeps): Promise<Respon
     if (!(await profileComplete(db, user))) throw new ApiError("PROFILE_INCOMPLETE");
 
     const joined = await db.transaction(async (tx) => {
-      // Before anything is read, so that the next join sees what this one saved.
-      await tx.execute(sql`select pg_advisory_xact_lock(${JOIN_LOCK})`);
+      await takeLock(tx);
       const at = now();
       await checkMayJoin(tx, user.id, at);
 

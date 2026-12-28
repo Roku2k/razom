@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ConfirmBox } from "@/components/breakfast/confirm-box";
 import { MemberPhoto, MemberPhotos } from "@/components/breakfast/member-photos";
 import { Menu } from "@/components/breakfast/menu";
 import { PageShell } from "@/components/page-shell";
@@ -6,7 +7,9 @@ import { ServiceError } from "@/components/profile/service-error";
 import { ReloadOnReturn } from "@/components/reload-on-return";
 import type { Locale } from "@/i18n/config";
 import { getTranslator } from "@/i18n/messages";
+import { now } from "@/lib/auth/clock";
 import { isSunday, startInWords } from "@/lib/breakfast/dates";
+import { canLeave, phaseOf } from "@/lib/breakfast/phase";
 import type { Breakfast, Member } from "@/lib/breakfast/read";
 import { INTERESTS } from "@/lib/profile/lists";
 import { signedInPage } from "../signed-in-page";
@@ -83,6 +86,8 @@ export async function GroupGate({ lang }: { lang: Locale }) {
   if (!breakfast) redirect(`/${lang}/home`);
 
   const t = getTranslator(lang);
+  const at = now();
+  const startsAt = new Date(breakfast.startsAt);
   const shared = sharedInterests(breakfast.members).map((id) => t(`interests.${id}` as "interests.running"));
   const list = new Intl.ListFormat(lang === "uk" ? "uk" : "en-GB", { type: "conjunction" });
   // The interests are bold, so the text around them is taken apart.
@@ -95,6 +100,7 @@ export async function GroupGate({ lang }: { lang: Locale }) {
           {t(isSunday(breakfast.startsAt) ? "group.titleSunday" : "group.titleSaturday")}
         </h1>
         <BreakfastCard lang={lang} breakfast={breakfast} />
+        <ConfirmBox lang={lang} breakfast={breakfast} phase={phaseOf(breakfast.myStatus, startsAt, at)} />
         {shared.length > 0 && (
           <p className="mt-4 rounded-2xl bg-sun-tint px-4 py-3 text-sm">
             {before}
@@ -110,6 +116,14 @@ export async function GroupGate({ lang }: { lang: Locale }) {
         </ul>
         {breakfast.members.length === 1 && (
           <p className="mt-4 text-center text-[13px] text-ink-muted">{t("group.alone")}</p>
+        )}
+        {canLeave(breakfast.myStatus, startsAt, at) && (
+          <a
+            href={`/${lang}/group/leave`}
+            className="mt-4 flex min-h-11 items-center justify-center text-sm font-semibold underline underline-offset-4"
+          >
+            {t("group.leave")}
+          </a>
         )}
       </div>
     </PageShell>

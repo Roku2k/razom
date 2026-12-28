@@ -5,6 +5,10 @@ const DAY = 24 * HOUR;
 
 /** Joining closes this long before the start. */
 export const JOIN_CLOSES = 24 * HOUR;
+/** Leaving a confirmed spot is a no-show from this long before the start on. */
+export const FREE_LEAVE_ENDS = 24 * HOUR;
+/** Confirming closes this long before the start. */
+export const CONFIRM_CLOSES = 12 * HOUR;
 /** A new breakfast starts at least this far away, so it has 24 hours to find people. */
 export const NEW_BREAKFAST = 48 * HOUR;
 /** The breakfast window closes this long after the start; then the breakfast is over. */

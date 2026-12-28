@@ -90,7 +90,13 @@
     "PROFILE_INCOMPLETE": "Please finish your profile first.",
     "ALREADY_JOINED": "You have already joined a breakfast.",
     "WEEKLY_LIMIT_REACHED": "You can join once a week. Please try again next week.",
-    "NOT_A_MEMBER": "You are not in this breakfast."
+    "NOT_A_MEMBER": "You are not in this breakfast.",
+    "BREAKFAST_CANCELLED": "This breakfast was cancelled.",
+    "ALREADY_CONFIRMED": "You have already confirmed.",
+    "CONFIRM_CLOSED": "The time to confirm has passed.",
+    "ALREADY_STARTED": "The breakfast has already started.",
+    "CANNOT_LEAVE_AFTER_ARRIVAL": "You have already arrived, so you can't leave.",
+    "NO_SHOW_WARNING": "This will count as a no-show."
   },
   "codeEmail": {
     "subject": "Your Razom code: {code}",
@@ -225,6 +231,31 @@
     "shared": "You all share: {interests}",
     "members": "Your group",
     "you": "You",
-    "alone": "You're the first! When someone joins, you'll see their profile here."
+    "alone": "You're the first! When someone joins, you'll see their profile here.",
+    "confirmBy": "Confirm by {day, select, fri {Friday} sat {Saturday} other {Sunday}}, {time}",
+    "confirmWhy": "Unconfirmed spots are released 12 hours before the breakfast.",
+    "confirm": "Confirm I'm coming",
+    "confirming": "Confirming…",
+    "confirmClosed": "The time to confirm has passed",
+    "confirmClosedText": "Unconfirmed spots are released 12 hours before the breakfast.",
+    "confirmed": "You confirmed",
+    "leaveFreeUntil": "Plans changed? Leave before {day, select, fri {Friday} sat {Saturday} other {Sunday}}, {time}. After that it counts as a no-show.",
+    "leaveIsNoShow": "If you leave now, it counts as a no-show.",
+    "leave": "Leave the group"
+  },
+  "leave": {
+    "tabTitle": "Leave the group",
+    "title": "Leave the group?",
+    "free": "This won't count as a no-show.",
+    "noShow": "This will count as a no-show: you confirmed, and the breakfast is less than 24 hours away.",
+    "week": "You can join another breakfast from {date}.",
+    "quiet": "We don't ask why, and we don't send the group a message.",
+    "confirm": "Leave the group",
+    "leaving": "Leaving…",
+    "stay": "Stay",
+    "done": "You've left the group",
+    "doneFree": "It doesn't count as a no-show.",
+    "doneNoShow": "It was recorded as a no-show.",
+    "toHome": "Back to home"
   }
 }
