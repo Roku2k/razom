@@ -31,7 +31,7 @@ The server decides for each request what a page shows:
 |---|---|---|---|
 | `UNAUTHORIZED` or `ACCOUNT_REMOVED` | sends to `/<lang>/sign-up` | same | same |
 | profile not complete | sends to the step where something is missing (02-profile-screens.md, section 8) | same | same |
-| no upcoming breakfast | the Join card | sends to `/<lang>/home` | the profile |
+| no upcoming breakfast | the Join card; with the weekly limit reached, its button is grey (5.1) | sends to `/<lang>/home` | the profile |
 | an upcoming breakfast | the joined card | the group | the profile |
 | no database, or reading fails | only `errors.SERVICE_UNAVAILABLE`, without the menu | same | same |
 
@@ -71,20 +71,24 @@ From top to bottom:
 ### 5.1 Join card
 Dark card with `home.joinTitle`, `home.joinText` and the yellow button `home.join`.
 
+**Weekly limit:** if the limit of 05-join.md, section 4.2, is reached when the page opens, the button is grey and cannot
+be pressed, and `home.joinAgain` with the date stands under it. The server decides this with the same code as check 4 of
+`POST /breakfasts/join`, so the page and the API never disagree. A new load of the page from that Monday on shows
+the yellow button again.
+
 The button sends `POST /breakfasts/join` with `Accept-Language` equal to the page language. While it runs, it shows
 `home.joining`, and a second tap sends nothing.
 
 | Answer | What the person sees |
 |---|---|
 | 201, or 409 `ALREADY_JOINED` | `/<lang>/group` opens; until then the button stays as it is while running |
-| 409 `WEEKLY_LIMIT_REACHED` | `home.joinAgain` with the date in place of the button |
+| 409 `WEEKLY_LIMIT_REACHED` | the grey button and `home.joinAgain`, as above (the page was opened before the limit was reached) |
 | 422 `PROFILE_INCOMPLETE` | `/<lang>/home` opens again, and the server sends the person to the missing step |
 | 401, 403 | `/<lang>/sign-up` opens |
 | anything else, no connection or no answer in 20 seconds | `errors.SERVICE_UNAVAILABLE` above the button; the button works again |
 
 The date in `home.joinAgain` is the Monday of the week of `nextAvailableWeek`, five days before that Saturday: for
-`2027-01-16` it is `11 січня` or `11 January`. It is not kept: after a reload the button is there again, and
-the next tap shows the date again.
+`2027-01-16` it is `11 січня` or `11 January`.
 
 ### 5.2 Joined card
 `home.joined`, the day and time (section 7), `home.place`, the photos of the members, `group.count`, and the button
@@ -138,7 +142,7 @@ group of 3 or more. The people see each other straight after joining (FR-05.8). 
 | `home.joinText` | Натисніть кнопку, і ми знайдемо вам групу на найближчі вихідні. Субота або неділя, 11:00. | Tap the button and we'll find you a group for the nearest weekend. Saturday or Sunday, 11:00. |
 | `home.join` | Приєднатися до сніданку | Join a breakfast |
 | `home.joining` | Шукаємо групу… | Finding a group… |
-| `home.joinAgain` | Приєднатися можна лише раз на тиждень. Наступного разу — з {date}. | You can join once a week. You can join again from {date}. |
+| `home.joinAgain` | Приєднатися можна раз на тиждень. Наступного разу — з {date}. | You can join once a week. Next time: from {date}. |
 | `home.joined` | Ви в групі | You're in |
 | `home.place` | Кафе в центрі Одеси | Café in the centre of Odesa |
 | `home.seeGroup` | Переглянути групу | See your group |
@@ -176,6 +180,10 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
 - AC-05-35 (test): **Join**, tapped twice, sends one `POST` with the language of the page and shows `home.joining`.
 - AC-05-36 (test, one case per row): The answers in the table of 5.1 show what it says. `nextAvailableWeek`
   `2027-01-16` shows `11 січня` and `11 January`; `2027-04-03` shows `29 березня` and `29 March`.
+- AC-05-36b (test): For a user who is `left` in the breakfast of Saturday 9 January, `/home` opened on Tuesday 5 January and on Sunday
+  10 January 23:59 shows the grey button, which sends nothing when tapped, and `home.joinAgain` with `11 січня` or
+  `11 January`, linked to the button with `aria-describedby`. On Monday 11 January 00:00 the button works. The same for a user who
+  is `arrived`, from Saturday 9 January 11:30. With a cancelled breakfast the button works.
 - AC-05-37 (test): `/group` with 1, 2, 3 and 5 members: 1 and 2 show `group.looking` with "Потрібно ще 2 людини" and
   "Потрібна ще 1 людина"; 3 and 5 show `group.forming` without `group.needed`. `group.alone` is shown only with 1.
 - AC-05-38 (test): Each member card shows the values of section 6, without the job line and icebreakers if there are none. The user's
@@ -203,8 +211,8 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
   group opens (AC-05-36).
 - EC-05-21: The breakfast was joined in another tab → the same.
 - EC-05-22: The breakfast ends while `/group` is open → it stays until the page is loaded again; then `/home`.
-- EC-05-23: The breakfast is over, but the week is not → the Join card is shown, and the tap gives the date
-  (AC-05-36).
+- EC-05-23: The breakfast is over, but the week is not → the Join card has the grey button and the date
+  (AC-05-36b).
 - EC-05-24: Somebody joins while the page is open → visible after the page is loaded again. Accepted for the MVP.
 - EC-05-25: A photo cannot be loaded → its circle stays yellow; the name is next to it. No extra test.
 - EC-05-27: The upcoming breakfast is cancelled → the Join card is shown without an explanation until F-07 adds one. Nothing
@@ -219,6 +227,7 @@ Monday 4 January 2027, 12:00 in Kyiv, and the breakfast is on Saturday 9 January
 | Upcoming breakfast | `/home` | **Group** in the menu |
 |---|---|---|
 | none | Join card | disabled |
+| none, weekly limit reached | Join card with the grey button and the date | disabled |
 | fewer than 3 members | joined card | "Looking for people" |
 | 3 to 5 members | joined card | "Your group is coming together" |
 
