@@ -1,9 +1,9 @@
 # 05 — Joining screens
 
-**Status:** draft (v1)
+**Status:** ready (v1)
 **Depends on:** _core.md, 05-join.md, 01-sign-in-screens.md, 02-profile-screens.md, 14-languages.md
 **API:** docs/api/openapi.yaml 0.6.0 (`joinBreakfast`); no change
-**Picture:** /specs/assets/05-join-screens.png (draft, for Valerii's approval; based on the Razom Prototype)
+**Picture:** /specs/assets/05-join-screens.png (approved by Valerii; based on the Razom Prototype)
 **FRS item:** F-05 (FR-05.1, FR-05.8, FR-05.9), FR-02.5
 **Jira:** RAZ-6
 
