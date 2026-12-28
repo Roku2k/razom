@@ -10,7 +10,7 @@ import { canLeave, hasStarted, phaseOf } from "./phase";
 import { LOG_BREAKFAST_FAILED, readBreakfast, UUID } from "./read";
 
 /**
- * Checks 2 to 4 of section 4.1: the user's own row in a breakfast that is not cancelled. `lostSpot` is the answer for a member
+ * Checks 2 to 5 of section 4.1: the user's own row in a breakfast that is not cancelled. `lostSpot` is the answer for a member
  * who did not confirm in time (spec 07-checks, section 6).
  */
 async function findMine(tx: Tx, id: string, userId: string, lostSpot: ErrorCode) {
